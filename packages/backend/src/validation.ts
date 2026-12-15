@@ -5,8 +5,8 @@ import {
   listFreeSlotsRequestSchema,
 } from "./generated/zod/schemas.gen.ts";
 import type { ErrorDetail } from "./generated/zod/schemas.gen.ts";
+import { MOSCOW_DATE_TIME_PATTERN } from "./calendar.ts";
 
-const STARTS_AT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+03:00$/u;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
 function isLeapYear(year: number): boolean {
@@ -14,7 +14,7 @@ function isLeapYear(year: number): boolean {
 }
 
 export function isCalendarValidStartsAt(value: string): boolean {
-  const match = STARTS_AT_PATTERN.exec(value);
+  const match = MOSCOW_DATE_TIME_PATTERN.exec(value);
   if (match === null) return false;
 
   const year = Number(match[1]);
@@ -30,8 +30,65 @@ export function isCalendarValidStartsAt(value: string): boolean {
   return true;
 }
 
+interface GeneratedStringCheck {
+  check?: string;
+  format?: string;
+  minimum?: number;
+  maximum?: number;
+  pattern?: RegExp;
+}
+
+function codePointLengthString(source: z.ZodString): z.ZodString {
+  let minimum: number | undefined;
+  let maximum: number | undefined;
+  let pattern: RegExp | undefined;
+
+  for (const check of source._zod.def.checks ?? []) {
+    const definition = check._zod.def as GeneratedStringCheck;
+    if (definition.check === "min_length") {
+      minimum = definition.minimum;
+    } else if (definition.check === "max_length") {
+      maximum = definition.maximum;
+    } else if (definition.check === "string_format" && definition.format === "regex") {
+      pattern = definition.pattern;
+    }
+  }
+
+  // The emitter copies @minLength/@maxLength as UTF-16 length checks; this seam
+  // counts Unicode code points while keeping the generated pattern and bounds.
+  let schema = z.string().superRefine((value, context) => {
+    const length = [...value].length;
+    if (minimum !== undefined && length < minimum) {
+      context.addIssue({
+        code: "too_small",
+        origin: "string",
+        minimum,
+        inclusive: true,
+        input: value,
+        message: `Минимум ${String(minimum)} символов`,
+      });
+    }
+    if (maximum !== undefined && length > maximum) {
+      context.addIssue({
+        code: "too_big",
+        origin: "string",
+        maximum,
+        inclusive: true,
+        input: value,
+        message: `Максимум ${String(maximum)} символов`,
+      });
+    }
+  });
+  if (pattern !== undefined) {
+    schema = schema.regex(pattern);
+  }
+  return schema;
+}
+
 // The zod emitter does not carry @multipleOf, so the seam adds the 15-minute step.
 export const createMeetingTypeBodySchema = createMeetingTypeRequestSchema.extend({
+  name: codePointLengthString(createMeetingTypeRequestSchema.shape.name),
+  description: codePointLengthString(createMeetingTypeRequestSchema.shape.description),
   durationMinutes: createMeetingTypeRequestSchema.shape.durationMinutes.multipleOf(15),
 });
 
@@ -47,6 +104,8 @@ export const createMeetingBodySchema = createMeetingRequestSchema.extend({
       });
     }
   }),
+  guestName: codePointLengthString(createMeetingRequestSchema.shape.guestName),
+  guestEmail: codePointLengthString(createMeetingRequestSchema.shape.guestEmail),
 });
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; details: ErrorDetail[] };

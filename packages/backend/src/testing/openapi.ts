@@ -25,6 +25,7 @@ addFormats(ajv);
 ajv.addSchema(openapi as object, "openapi.json");
 
 const validators = new Map<string, ValidateFunction>();
+const validatedResponsePairs = new Set<string>();
 
 function escapePointer(segment: string): string {
   return segment.replaceAll("~", "~0").replaceAll("/", "~1");
@@ -118,6 +119,14 @@ export function declaredPairs(): string[] {
   return pairs;
 }
 
+export function validatedResponsePairKeys(): string[] {
+  return [...validatedResponsePairs].sort();
+}
+
+export function resetValidatedResponsePairs(): void {
+  validatedResponsePairs.clear();
+}
+
 export function openApiPaths(): Map<string, Set<string>> {
   const paths = new Map<string, Set<string>>();
   for (const [path, pathItem] of Object.entries(openapi.paths)) {
@@ -136,5 +145,6 @@ export async function contractRequest(
   const path = url.startsWith("/api") ? url.slice("/api".length) : url;
   const body: unknown = await response.clone().json();
   assertValidResponseBody(method, path, response.status, body);
+  validatedResponsePairs.add(`${method.toUpperCase()} ${path} ${response.status}`);
   return response;
 }
