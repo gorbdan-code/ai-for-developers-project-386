@@ -20,6 +20,7 @@ Commands:
   check               Run mise check task (ticket 04)
   fix                 Run mise fix task (ticket 04)
   gen                 Run mise gen task (ticket 04)
+  hook <name> [args]  Run an installed git hook through hk in the container
   help                Show this help
 EOF
 }
@@ -54,6 +55,25 @@ run_task() {
     cleanup_node_modules
     return "$status"
   fi
+}
+
+run_hook() {
+  local hook="${1:-}" status=0
+  [ $# -gt 0 ] && shift
+  case "$hook" in
+    pre-commit | commit-msg | pre-push) ;;
+    *) die "unknown hook: ${hook:-<empty>}" ;;
+  esac
+  if [ ! -d "$ROOT/.git" ]; then
+    die "cannot run the '$hook' hook from a linked worktree: git works in the container only in a normal clone, because .git here is a file pointing at a host path the container cannot see. Use the main clone or a separate clone."
+  fi
+  if "${DC[@]}" ps --status running --services 2>/dev/null | grep -qx "dev"; then
+    "${DC[@]}" exec -T dev hk run "$hook" "$@" || status=$?
+  else
+    "${DC[@]}" run --rm -T dev hk run "$hook" "$@" || status=$?
+    cleanup_node_modules
+  fi
+  return "$status"
 }
 
 cmd="${1:-help}"
@@ -95,6 +115,9 @@ case "$cmd" in
     ;;
   install | check | fix | gen)
     run_task "$cmd"
+    ;;
+  hook)
+    run_hook "$@"
     ;;
   help | -h | --help)
     usage
