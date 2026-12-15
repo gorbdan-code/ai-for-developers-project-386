@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+
+# Dev image shared by Compose services and Dev Containers.
+# Base image is pinned by digest; tool versions live in mise.toml.
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+
+ARG MISE_VERSION=v2026.12.8
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    MISE_DATA_DIR=/usr/local/share/mise \
+    MISE_CACHE_DIR=/tmp/mise-cache \
+    MISE_TRUSTED_CONFIG_PATHS=/workspace \
+    MISE_YES=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://mise.jdx.dev/install.sh \
+    | env MISE_VERSION="${MISE_VERSION}" MISE_INSTALL_PATH=/usr/local/bin/mise sh
+
+WORKDIR /workspace
+
+# Toolchain is baked into the image from mise.toml so runtime containers need no
+# network access to install Node, pnpm or hk.
+COPY mise.toml ./
+RUN mise trust /workspace/mise.toml \
+    && mise install \
+    && mise reshim
+
+ENV PATH=/usr/local/share/mise/shims:${PATH}
+
+# Interactive shells and `docker compose exec ... bash -l` see toolchains.
+RUN printf 'eval "$(mise activate bash)"\n' >> /root/.bashrc
