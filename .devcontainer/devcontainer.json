@@ -3,5 +3,6 @@
   "dockerComposeFile": "../compose.yaml",
   "service": "dev",
   "workspaceFolder": "/workspace",
+  "postStartCommand": "mise run install",
   "shutdownAction": "stopCompose"
 }
