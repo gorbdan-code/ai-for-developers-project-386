@@ -51,6 +51,17 @@ case "$cmd" in
     ;;
   down)
     "${DC[@]}" down --remove-orphans
+    # Docker creates empty mountpoint dirs for the named node_modules volumes on
+    # the host bind mount. Remove only empty dirs so real dependencies are never
+    # deleted.
+    for dir in \
+      "$ROOT/node_modules" \
+      "$ROOT/packages/backend/node_modules" \
+      "$ROOT/packages/frontend/node_modules"; do
+      if [ -d "$dir" ]; then
+        rmdir "$dir" 2>/dev/null || true
+      fi
+    done
     ;;
   logs)
     "${DC[@]}" logs -f "$@"

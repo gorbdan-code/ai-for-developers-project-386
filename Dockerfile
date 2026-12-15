@@ -30,5 +30,16 @@ RUN mise trust /workspace/mise.toml \
 
 ENV PATH=/usr/local/share/mise/shims:${PATH}
 
-# Interactive shells and `docker compose exec ... bash -l` see toolchains.
+# Debian's /etc/profile resets PATH in login shells (`sh -lc`, `bash -lc`);
+# restore the mise shims there so every shell form finds the toolchain.
+RUN printf '%s\n' \
+    '# Restore mise shims after /etc/profile resets PATH in login shells.' \
+    'case ":$PATH:" in' \
+    '  *:/usr/local/share/mise/shims:*) ;;' \
+    '  *) export PATH="/usr/local/share/mise/shims:$PATH" ;;' \
+    'esac' \
+    > /etc/profile.d/mise.sh \
+    && chmod 0644 /etc/profile.d/mise.sh
+
+# Interactive shells also see toolchains through mise activation.
 RUN printf 'eval "$(mise activate bash)"\n' >> /root/.bashrc
