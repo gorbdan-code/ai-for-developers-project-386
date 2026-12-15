@@ -1,0 +1,72 @@
+[tools]
+node = "24.24.0"
+pnpm = "12.29.0"
+hk = "2.17.0"
+
+[tasks.install]
+description = "Install workspace dependencies from the committed lockfile"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.gen]
+description = "Regenerate API contract artifacts (OpenAPI document and frontend SDK)"
+depends = ["install"]
+run = "pnpm --filter @call-calendar/frontend sdk:generate"
+
+[tasks."check:generated"]
+description = "Fail when committed OpenAPI/SDK artifacts are stale or hand-edited"
+run = """
+set -eu
+snapshot="$(mktemp -d)"
+trap 'rm -rf "$snapshot"' EXIT
+cp packages/backend/openapi.json "$snapshot/openapi.json"
+mkdir -p "$snapshot/generated"
+cp -R packages/frontend/src/api/generated/. "$snapshot/generated/"
+pnpm --filter @call-calendar/frontend sdk:generate
+status=0
+for artifact in \
+  "file:packages/backend/openapi.json" \
+  "dir:packages/frontend/src/api/generated"; do
+  kind="${artifact%%:*}"
+  target="${artifact#*:}"
+  saved="$snapshot/$(basename "$target")"
+  if ! diff -ru "$saved" "$target"; then
+    status=1
+    if [ "$kind" = file ]; then
+      cp "$saved" "$target"
+    else
+      rm -rf "$target"
+      cp -R "$saved" "$target"
+    fi
+  fi
+done
+if [ "$status" -ne 0 ]; then
+  echo "Generated artifacts are stale or hand-edited. Run 'mise run gen' and commit the result." >&2
+  exit 1
+fi
+"""
+
+[tasks.check]
+description = "Run generated-code gate, lint, format, typecheck, tests and frontend build"
+depends = ["install"]
+run = """
+set -eu
+mise run check:generated
+pnpm exec oxlint .
+pnpm exec oxfmt --check .
+pnpm --filter @call-calendar/backend typecheck
+pnpm --filter @call-calendar/frontend typecheck
+pnpm --filter @call-calendar/backend test
+pnpm --filter @call-calendar/frontend test
+pnpm --filter @call-calendar/frontend build
+"""
+
+[tasks.fix]
+description = "Apply safe auto-fixes of the linter and formatter only"
+depends = ["install"]
+run = """
+set -u
+status=0
+pnpm exec oxlint --fix . || status=1
+pnpm exec oxfmt . || status=1
+exit "$status"
+"""
