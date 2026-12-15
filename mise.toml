@@ -23,15 +23,22 @@ mkdir -p "$snapshot/generated"
 cp -R packages/frontend/src/api/generated/. "$snapshot/generated/"
 pnpm --filter @call-calendar/frontend sdk:generate
 status=0
-if ! diff -ru "$snapshot/openapi.json" packages/backend/openapi.json; then
-  status=1
-  cp "$snapshot/openapi.json" packages/backend/openapi.json
-fi
-if ! diff -ru "$snapshot/generated" packages/frontend/src/api/generated; then
-  status=1
-  rm -rf packages/frontend/src/api/generated
-  cp -R "$snapshot/generated" packages/frontend/src/api/generated
-fi
+for artifact in \
+  "file:packages/backend/openapi.json" \
+  "dir:packages/frontend/src/api/generated"; do
+  kind="${artifact%%:*}"
+  target="${artifact#*:}"
+  saved="$snapshot/$(basename "$target")"
+  if ! diff -ru "$saved" "$target"; then
+    status=1
+    if [ "$kind" = file ]; then
+      cp "$saved" "$target"
+    else
+      rm -rf "$target"
+      cp -R "$saved" "$target"
+    fi
+  fi
+done
 if [ "$status" -ne 0 ]; then
   echo "Generated artifacts are stale or hand-edited. Run 'mise run gen' and commit the result." >&2
   exit 1
