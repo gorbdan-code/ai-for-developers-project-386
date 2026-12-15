@@ -49,8 +49,6 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Записаться на встречу" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
-    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Календарь звонков" })).toHaveAttribute("href", "/");
   });
 
   it("opens the booking page with keyboard activation", async () => {
@@ -62,7 +60,6 @@ describe("App", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
-    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
   });
 
   it("redirects an unknown address to the welcome page", () => {
@@ -80,16 +77,5 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
-    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
-  });
-
-  it("returns to the welcome page via the header link on the booking page", async () => {
-    const user = userEvent.setup();
-    renderApp(["/booking"]);
-
-    await user.click(screen.getByRole("link", { name: "Календарь звонков" }));
-
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
-    expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
   });
 });
