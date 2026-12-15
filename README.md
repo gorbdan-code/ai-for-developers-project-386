@@ -1,6 +1,5 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/gorbdan-code/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/gorbdan-code/ai-for-developers-project-386/actions)
 
 ## Сценарий
