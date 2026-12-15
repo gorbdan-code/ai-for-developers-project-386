@@ -18,7 +18,7 @@
 
 - TypeScript, монорепозиторий на pnpm workspaces: пакеты `packages/backend` и `packages/frontend`.
 - Бэкенд: Hono 5 + zod 4, OpenAPI 3.1 строится из zod-схем (`@hono/zod-openapi`).
-- Фронтенд: Vite 8 + React 19 + Mantine 9; клиентский SDK генерируется из OpenAPI через `@hey-api/openapi-ts`.
+- Фронтенд: Vite 8 + React 19 + React Router 8 + Mantine 9; клиентский SDK генерируется из OpenAPI через `@hey-api/openapi-ts`.
 - Тесты: Vitest 5 и Testing Library; проверки: oxlint, oxfmt, `tsc --noEmit` со `strict`.
 - Вся разработка идёт в Docker-контейнерах: dev-образ на Node 24 с mise, pnpm, hk и git; версии зафиксированы в `mise.toml` и образе.
 - Git-хуки: hk и commitlint (Conventional Commits).
