@@ -54,8 +54,12 @@ if [ "$status" -ne 0 ]; then
 fi
 """
 
+[tasks."test:e2e"]
+description = "Run the browser guest flow against the real backend on free ports"
+run = "node e2e/run.mjs"
+
 [tasks.check]
-description = "Run generated-code gate, lint, format, typecheck, tests and frontend build"
+description = "Run generated-code gate, lint, format, typecheck, tests, frontend build and browser e2e"
 depends = ["install"]
 run = """
 set -eu
@@ -67,6 +71,7 @@ pnpm --filter @call-calendar/frontend typecheck
 pnpm --filter @call-calendar/backend test
 pnpm --filter @call-calendar/frontend test
 pnpm --filter @call-calendar/frontend build
+mise run test:e2e
 """
 
 [tasks.fix]
