@@ -2,58 +2,65 @@ amends "hk:/Config.pkl"
 
 local stagedLint = new Step {
   glob = List(
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "packages/**/*.js",
-    "packages/**/*.jsx",
-    "packages/**/*.mjs",
-    "packages/**/*.cjs",
-    "packages/**/*.mts",
-    "packages/**/*.cts"
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.cjs",
+    "**/*.ts",
+    "**/*.mts",
+    "**/*.cts",
+    "**/*.jsx",
+    "**/*.tsx",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.astro"
   )
   exclude = List(
     "**/node_modules/**",
     "**/dist/**",
     "**/coverage/**",
-    "**/src/api/generated/**"
+    "**/src/api/generated/**",
+    ".github/workflows/hexlet-check.yml"
   )
   check = "pnpm exec oxlint {{files}}"
 }
 
 local stagedFormat = new Step {
   glob = List(
-    "packages/**/*.js",
-    "packages/**/*.mjs",
-    "packages/**/*.cjs",
-    "packages/**/*.ts",
-    "packages/**/*.mts",
-    "packages/**/*.cts",
-    "packages/**/*.jsx",
-    "packages/**/*.tsx",
-    "packages/**/*.mdx",
-    "packages/**/*.vue",
-    "packages/**/*.json",
-    "packages/**/*.jsonc",
-    "packages/**/*.json5",
-    "packages/**/*.yaml",
-    "packages/**/*.yml",
-    "packages/**/*.toml",
-    "packages/**/*.md",
-    "packages/**/*.markdown",
-    "packages/**/*.html",
-    "packages/**/*.htm",
-    "packages/**/*.css",
-    "packages/**/*.scss",
-    "packages/**/*.less",
-    "packages/**/*.graphql",
-    "packages/**/*.gql"
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.cjs",
+    "**/*.ts",
+    "**/*.mts",
+    "**/*.cts",
+    "**/*.jsx",
+    "**/*.tsx",
+    "**/*.mdx",
+    "**/*.vue",
+    "**/*.json",
+    "**/*.jsonc",
+    "**/*.json5",
+    "**/*.yaml",
+    "**/*.yml",
+    "**/*.toml",
+    "**/*.md",
+    "**/*.markdown",
+    "**/*.html",
+    "**/*.htm",
+    "**/*.css",
+    "**/*.scss",
+    "**/*.less",
+    "**/*.graphql",
+    "**/*.gql",
+    "**/*.handlebars",
+    "**/*.hbs"
   )
   exclude = List(
     "**/node_modules/**",
     "**/dist/**",
     "**/coverage/**",
     "**/openapi.json",
-    "**/src/api/generated/**"
+    "**/src/api/generated/**",
+    ".github/workflows/hexlet-check.yml"
   )
   check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
 }

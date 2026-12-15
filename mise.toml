@@ -44,10 +44,8 @@ depends = ["install"]
 run = """
 set -eu
 mise run check:generated
-pnpm --filter @call-calendar/backend lint
-pnpm --filter @call-calendar/frontend lint
-pnpm --filter @call-calendar/backend format:check
-pnpm --filter @call-calendar/frontend format:check
+pnpm exec oxlint .
+pnpm exec oxfmt --check .
 pnpm --filter @call-calendar/backend typecheck
 pnpm --filter @call-calendar/frontend typecheck
 pnpm --filter @call-calendar/backend test
@@ -61,9 +59,7 @@ depends = ["install"]
 run = """
 set -u
 status=0
-pnpm --filter @call-calendar/backend exec oxlint --fix . || status=1
-pnpm --filter @call-calendar/frontend exec oxlint --fix . || status=1
-pnpm --filter @call-calendar/backend format || status=1
-pnpm --filter @call-calendar/frontend format || status=1
+pnpm exec oxlint --fix . || status=1
+pnpm exec oxfmt . || status=1
 exit "$status"
 """
