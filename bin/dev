@@ -29,14 +29,30 @@ die() {
   exit 1
 }
 
+# Docker creates empty mountpoint dirs for the named node_modules volumes on
+# the host bind mount. Remove only empty dirs so real dependencies are never
+# deleted.
+cleanup_node_modules() {
+  for dir in \
+    "$ROOT/node_modules" \
+    "$ROOT/packages/backend/node_modules" \
+    "$ROOT/packages/frontend/node_modules"; do
+    if [ -d "$dir" ]; then
+      rmdir "$dir" 2>/dev/null || true
+    fi
+  done
+}
+
 # Quick task commands run through exec in the already-running dev container when
 # available, and fall back to a one-off run --rm container otherwise.
 run_task() {
-  local task="$1"
+  local task="$1" status=0
   if "${DC[@]}" ps --status running --services 2>/dev/null | grep -qx "dev"; then
     "${DC[@]}" exec -T dev mise run "$task"
   else
-    "${DC[@]}" run --rm -T dev mise run "$task"
+    "${DC[@]}" run --rm -T dev mise run "$task" || status=$?
+    cleanup_node_modules
+    return "$status"
   fi
 }
 
@@ -51,17 +67,7 @@ case "$cmd" in
     ;;
   down)
     "${DC[@]}" down --remove-orphans
-    # Docker creates empty mountpoint dirs for the named node_modules volumes on
-    # the host bind mount. Remove only empty dirs so real dependencies are never
-    # deleted.
-    for dir in \
-      "$ROOT/node_modules" \
-      "$ROOT/packages/backend/node_modules" \
-      "$ROOT/packages/frontend/node_modules"; do
-      if [ -d "$dir" ]; then
-        rmdir "$dir" 2>/dev/null || true
-      fi
-    done
+    cleanup_node_modules
     ;;
   logs)
     "${DC[@]}" logs -f "$@"
@@ -82,7 +88,10 @@ case "$cmd" in
   run)
     if [ "${1:-}" = "--" ]; then shift; fi
     [ $# -gt 0 ] || die "run requires a command"
-    "${DC[@]}" run --rm dev "$@"
+    status=0
+    "${DC[@]}" run --rm dev "$@" || status=$?
+    cleanup_node_modules
+    exit "$status"
     ;;
   install | check | fix | gen)
     run_task "$cmd"

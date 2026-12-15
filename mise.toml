@@ -8,22 +8,62 @@ description = "Install workspace dependencies from the committed lockfile"
 run = "pnpm install --frozen-lockfile"
 
 [tasks.gen]
-description = "Regenerate API contract artifacts (wired up in ticket 04)"
+description = "Regenerate API contract artifacts (OpenAPI document and frontend SDK)"
+depends = ["install"]
+run = "pnpm --filter @call-calendar/frontend sdk:generate"
+
+[tasks."check:generated"]
+description = "Fail when committed OpenAPI/SDK artifacts are stale or hand-edited"
 run = """
-echo "mise run gen is not implemented yet: ticket 04 adds OpenAPI/SDK generation" >&2
-exit 1
+set -eu
+snapshot="$(mktemp -d)"
+trap 'rm -rf "$snapshot"' EXIT
+cp packages/backend/openapi.json "$snapshot/openapi.json"
+mkdir -p "$snapshot/generated"
+cp -R packages/frontend/src/api/generated/. "$snapshot/generated/"
+pnpm --filter @call-calendar/frontend sdk:generate
+status=0
+if ! diff -ru "$snapshot/openapi.json" packages/backend/openapi.json; then
+  status=1
+  cp "$snapshot/openapi.json" packages/backend/openapi.json
+fi
+if ! diff -ru "$snapshot/generated" packages/frontend/src/api/generated; then
+  status=1
+  rm -rf packages/frontend/src/api/generated
+  cp -R "$snapshot/generated" packages/frontend/src/api/generated
+fi
+if [ "$status" -ne 0 ]; then
+  echo "Generated artifacts are stale or hand-edited. Run 'mise run gen' and commit the result." >&2
+  exit 1
+fi
 """
 
 [tasks.check]
-description = "Run all project checks (wired up in ticket 04)"
+description = "Run generated-code gate, lint, format, typecheck, tests and frontend build"
+depends = ["install"]
 run = """
-echo "mise run check is not implemented yet: ticket 04 adds the check gates" >&2
-exit 1
+set -eu
+mise run check:generated
+pnpm --filter @call-calendar/backend lint
+pnpm --filter @call-calendar/frontend lint
+pnpm --filter @call-calendar/backend format:check
+pnpm --filter @call-calendar/frontend format:check
+pnpm --filter @call-calendar/backend typecheck
+pnpm --filter @call-calendar/frontend typecheck
+pnpm --filter @call-calendar/backend test
+pnpm --filter @call-calendar/frontend test
+pnpm --filter @call-calendar/frontend build
 """
 
 [tasks.fix]
-description = "Apply safe auto-fixes (wired up in ticket 04)"
+description = "Apply safe auto-fixes of the linter and formatter only"
+depends = ["install"]
 run = """
-echo "mise run fix is not implemented yet: ticket 04 adds safe auto-fixes" >&2
-exit 1
+set -u
+status=0
+pnpm --filter @call-calendar/backend exec oxlint --fix . || status=1
+pnpm --filter @call-calendar/frontend exec oxlint --fix . || status=1
+pnpm --filter @call-calendar/backend format || status=1
+pnpm --filter @call-calendar/frontend format || status=1
+exit "$status"
 """
