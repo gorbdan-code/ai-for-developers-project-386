@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -60,6 +60,30 @@ describe("App", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
+  });
+
+  it("shows the booking page header and heading", () => {
+    renderApp(["/booking"]);
+
+    expect(screen.getByRole("banner")).toHaveTextContent("Календарь звонков");
+    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent(/^Запись на встречу$/);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("returns from the booking page to the welcome page via the header link", async () => {
+    const user = userEvent.setup();
+    renderApp(["/booking"]);
+
+    const headerLink = within(screen.getByRole("banner")).getByRole("link", {
+      name: "Календарь звонков",
+    });
+    expect(headerLink).toHaveAttribute("href", "/");
+
+    await user.click(headerLink);
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
   });
 
   it("redirects an unknown address to the welcome page", () => {
