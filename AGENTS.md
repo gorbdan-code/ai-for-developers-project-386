@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live as markdown files under `.scratch/<feature-slug>/` in this repo. See `docs/agents/issue-tracker.md`.
+Issues and specs live in this repo's GitHub Issues, driven with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -51,5 +51,5 @@ Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `
 
 ### Процесс и тесты
 
-- Тикеты и спеки — `.scratch/<feature-slug>/` (конвенции — `docs/agents/issue-tracker.md`); доказательства приёмки — `.scratch/<feature-slug>/acceptance.md`. Каталог `.scratch` в git не отслеживается.
+- Тикеты и спеки — в GitHub Issues этого репозитория (конвенции — `docs/agents/issue-tracker.md`); доказательства приёмки — `.scratch/<feature-slug>/acceptance.md`. Каталог `.scratch` в git не отслеживается.
 - Тесты лежат рядом с кодом: бэкенд — через `app.request(...)` в процессе теста, фронтенд — рендером с моком SDK на границе модуля. Тесты не ходят в сеть и не поднимают dev-серверы.
