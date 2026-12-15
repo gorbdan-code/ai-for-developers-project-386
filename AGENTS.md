@@ -23,7 +23,7 @@ Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `
 - `./bin/dev up` — собрать образ, установить зависимости, запустить сервисы.
 - `./bin/dev check` — обязательная заслонка: gate сгенерированного кода, линтер, формат, типы, тесты обоих пакетов, сборка фронтенда. Изменение готово, когда код возврата 0.
 - `./bin/dev fix` — безопасные автофиксы линтера и форматтера.
-- `./bin/dev gen` — перегенерировать `packages/backend/openapi.json` и `packages/frontend/src/api/generated/**`.
+- `./bin/dev gen` — перегенерировать `packages/backend/openapi.json`, `packages/backend/src/generated/**` и `packages/frontend/src/api/generated/**`.
 - `./bin/dev down` — остановить сервисы.
 - Остальные подкоманды — `./bin/dev help`.
 
@@ -31,7 +31,7 @@ Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `
 
 ### Правила
 
-- Не редактировать вручную сгенерированные файлы `packages/backend/openapi.json` и `packages/frontend/src/api/generated/**`: менять схемы или исходный код и запускать `./bin/dev gen`.
+- Не редактировать вручную сгенерированные файлы `packages/backend/openapi.json`, `packages/backend/src/generated/**` и `packages/frontend/src/api/generated/**`: менять контракт или исходный код и запускать `./bin/dev gen`.
 - Не отключать правила линтера, не подавлять ошибки и не ослаблять проверки (`oxlint`, `oxfmt`, `tsc`, тесты, gate сгенерированного кода), чтобы пройти `./bin/dev check`. Исправлять причину; для форматирования и безопасных автофиксов использовать `./bin/dev fix`.
 - Коммиты — только Conventional Commits, сообщения на английском, как в текущей истории. Правило распространяется и на merge-коммиты: при слиянии задавать сообщение в Conventional-форме, например `chore: merge ticket NN ...`. Существующую историю не переписывать.
 - Коммиты реализации ссылаются на тикет: в сообщении указывается номер тикета в виде `#NN`, например `feat(backend): slot rules and booking window (#21)`. Merge-коммит ветки тикета тоже несёт его номер.
@@ -40,7 +40,7 @@ Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `
 
 ### Контракт API
 
-- Источник истины — zod-схемы и маршруты бэкенда; `packages/backend/openapi.json` и `packages/frontend/src/api/generated/**` — производные.
+- Источник истины — `packages/backend/contract/main.tsp`; `packages/backend/openapi.json`, `packages/backend/src/generated/**` и `packages/frontend/src/api/generated/**` — производные, вручную не редактируются.
 - Фронтенд обращается к бэкенду только через сгенерированный SDK; ручные `fetch`/`axios` к `/api` не писать.
 
 ### Подводные камни тулчейна
