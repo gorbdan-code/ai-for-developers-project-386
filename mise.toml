@@ -7,36 +7,45 @@ hk = "2.17.0"
 description = "Install workspace dependencies from the committed lockfile"
 run = "pnpm install --frozen-lockfile"
 
+[tasks."gen:artifacts"]
+description = "Compile the TypeSpec contract and generate OpenAPI, zod and SDK artifacts"
+run = """
+set -eu
+pnpm --filter @call-calendar/backend exec tsp compile contract/main.tsp --warn-as-error
+pnpm exec oxfmt packages/backend/src/generated/zod/schemas.gen.ts
+pnpm --filter @call-calendar/frontend sdk:generate
+"""
+
 [tasks.gen]
-description = "Regenerate API contract artifacts (OpenAPI document and frontend SDK)"
+description = "Regenerate API contract artifacts (OpenAPI document, zod schemas and frontend SDK)"
 depends = ["install"]
-run = "pnpm --filter @call-calendar/frontend sdk:generate"
+run = "mise run gen:artifacts"
 
 [tasks."check:generated"]
-description = "Fail when committed OpenAPI/SDK artifacts are stale or hand-edited"
+description = "Fail when committed contract artifacts are stale or hand-edited"
 run = """
 set -eu
 snapshot="$(mktemp -d)"
 trap 'rm -rf "$snapshot"' EXIT
 cp packages/backend/openapi.json "$snapshot/openapi.json"
-mkdir -p "$snapshot/generated"
-cp -R packages/frontend/src/api/generated/. "$snapshot/generated/"
-pnpm --filter @call-calendar/frontend sdk:generate
+mkdir -p "$snapshot/backend-generated" "$snapshot/frontend-generated"
+cp -R packages/backend/src/generated/. "$snapshot/backend-generated/"
+cp -R packages/frontend/src/api/generated/. "$snapshot/frontend-generated/"
+mise run gen:artifacts
 status=0
-for artifact in \
-  "file:packages/backend/openapi.json" \
-  "dir:packages/frontend/src/api/generated"; do
-  kind="${artifact%%:*}"
-  target="${artifact#*:}"
-  saved="$snapshot/$(basename "$target")"
+if ! diff -ru "$snapshot/openapi.json" packages/backend/openapi.json; then
+  status=1
+  cp "$snapshot/openapi.json" packages/backend/openapi.json
+fi
+for pair in \
+  "backend-generated:packages/backend/src/generated" \
+  "frontend-generated:packages/frontend/src/api/generated"; do
+  saved="$snapshot/${pair%%:*}"
+  target="${pair#*:}"
   if ! diff -ru "$saved" "$target"; then
     status=1
-    if [ "$kind" = file ]; then
-      cp "$saved" "$target"
-    else
-      rm -rf "$target"
-      cp -R "$saved" "$target"
-    fi
+    rm -rf "$target"
+    cp -R "$saved" "$target"
   fi
 done
 if [ "$status" -ne 0 ]; then
