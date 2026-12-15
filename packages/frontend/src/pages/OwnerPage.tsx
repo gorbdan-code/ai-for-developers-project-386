@@ -8,7 +8,8 @@ import { useApiRead } from "../api/useApiRead";
 import { AppLayout } from "../components/AppLayout";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
-import { formatDurationMinutes, formatMeetingTime } from "./ownerFormat";
+import { formatDurationWords } from "../formatDuration";
+import { formatMeetingTime } from "./ownerFormat";
 
 type FormField = "name" | "description" | "durationMinutes";
 
@@ -124,7 +125,7 @@ function CreateMeetingTypeForm() {
             <Stack gap={2}>
               <Text fw={600}>Тип встречи создан</Text>
               <Text>{success.name}</Text>
-              <Text>{formatDurationMinutes(success.durationMinutes)}</Text>
+              <Text>{formatDurationWords(success.durationMinutes)}</Text>
             </Stack>
           </Alert>
         ) : null}
