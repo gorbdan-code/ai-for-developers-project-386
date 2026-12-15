@@ -28,8 +28,15 @@ function renderApp(initialEntries: string[] = ["/"], { withBackControl = false }
   );
 }
 
-describe("App", () => {
-  it("shows the welcome page with heading, description and booking button", () => {
+function expectHeaderLinkToWelcome() {
+  const header = screen.getByRole("banner");
+  const headerLink = within(header).getByRole("link", { name: "Календарь звонков" });
+  expect(headerLink).toHaveAttribute("href", "/");
+  return headerLink;
+}
+
+describe("App routes", () => {
+  it("shows the welcome page with heading, description and booking button and no header", () => {
     renderApp(["/"]);
 
     expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
@@ -67,25 +74,51 @@ describe("App", () => {
   it("shows the booking page header and heading", () => {
     renderApp(["/booking"]);
 
-    expect(screen.getByRole("banner")).toHaveTextContent("Календарь звонков");
+    expectHeaderLinkToWelcome();
     expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent(/^Запись на встречу$/);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the owner page header and heading", () => {
+    renderApp(["/owner"]);
+
+    expectHeaderLinkToWelcome();
+    expect(screen.getByRole("heading", { name: "Страница владельца" })).toBeInTheDocument();
   });
 
   it("returns from the booking page to the welcome page via the header link", async () => {
     const user = userEvent.setup();
     renderApp(["/booking"]);
 
-    const headerLink = within(screen.getByRole("banner")).getByRole("link", {
-      name: "Календарь звонков",
-    });
-    expect(headerLink).toHaveAttribute("href", "/");
-
-    await user.click(headerLink);
+    await user.click(expectHeaderLinkToWelcome());
 
     expect(screen.getByTestId("location")).toHaveTextContent("/");
     expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+  });
+
+  it("returns from the owner page to the welcome page via the header link", async () => {
+    const user = userEvent.setup();
+    renderApp(["/owner"]);
+
+    await user.click(expectHeaderLinkToWelcome());
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+  });
+
+  it("does not link to the owner page from guest pages", () => {
+    const welcome = renderApp(["/"]);
+    expect(welcome.container.querySelector('a[href="/owner"]')).toBeNull();
+    welcome.unmount();
+
+    const booking = renderApp(["/booking"]);
+    expect(booking.container.querySelector('a[href="/owner"]')).toBeNull();
+    for (const link of within(screen.getByRole("banner")).getAllByRole("link")) {
+      expect(link).toHaveAttribute("href", "/");
+    }
   });
 
   it("redirects an unknown address to the welcome page", () => {
@@ -93,6 +126,7 @@ describe("App", () => {
 
     expect(screen.getByTestId("location")).toHaveTextContent("/");
     expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
   it("does not return to an unknown address when going back after redirect", async () => {

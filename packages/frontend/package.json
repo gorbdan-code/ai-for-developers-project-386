@@ -11,7 +11,7 @@
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "sdk:generate": "pnpm --filter @call-calendar/backend openapi:export && openapi-ts -i ../backend/openapi.json -o src/api/generated"
+    "sdk:generate": "openapi-ts -i ../backend/openapi.json -o src/api/generated"
   },
   "dependencies": {
     "@mantine/core": "9.9.1",

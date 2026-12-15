@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
+import type { CreateMeetingData, CreateMeetingErrors, CreateMeetingResponses, CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, HealthData, HealthResponses, ListBookingDaysData, ListBookingDaysResponses, ListFreeSlotsData, ListFreeSlotsErrors, ListFreeSlotsResponses, ListMeetingTypesData, ListMeetingTypesResponses, ListUpcomingMeetingsData, ListUpcomingMeetingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -18,4 +18,70 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
-export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
+/**
+ * Booking window days
+ *
+ * 14 calendar days starting today in Europe/Moscow, ascending. Independent of the meeting type.
+ */
+export const listBookingDays = <ThrowOnError extends boolean = false>(options?: Options<ListBookingDaysData, ThrowOnError>): RequestResult<ListBookingDaysResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListBookingDaysResponses, unknown, ThrowOnError>({ url: '/days', ...options });
+
+/**
+ * Liveness check
+ */
+export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
+
+/**
+ * List meeting types
+ *
+ * All meeting types in creation order. The same list for the guest and the owner.
+ */
+export const listMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListMeetingTypesData, ThrowOnError>): RequestResult<ListMeetingTypesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListMeetingTypesResponses, unknown, ThrowOnError>({ url: '/meeting-types', ...options });
+
+/**
+ * Book a meeting
+ *
+ * Creates a meeting in the owner's schedule. The occupancy check and the insert are atomic.
+ */
+export const createMeeting = <ThrowOnError extends boolean = false>(options: Options<CreateMeetingData, ThrowOnError>): RequestResult<CreateMeetingResponses, CreateMeetingErrors, ThrowOnError> => (options.client ?? client).post<CreateMeetingResponses, CreateMeetingErrors, ThrowOnError>({
+    url: '/meetings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Create a meeting type
+ *
+ * Owner operation. The `name` + `durationMinutes` pair is unique.
+ */
+export const createMeetingType = <ThrowOnError extends boolean = false>(options: Options<CreateMeetingTypeData, ThrowOnError>): RequestResult<CreateMeetingTypeResponses, CreateMeetingTypeErrors, ThrowOnError> => (options.client ?? client).post<CreateMeetingTypeResponses, CreateMeetingTypeErrors, ThrowOnError>({
+    url: '/owner/meeting-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List upcoming meetings
+ *
+ * Owner operation. Meetings that have not started yet, by ascending `startsAt`.
+ */
+export const listUpcomingMeetings = <ThrowOnError extends boolean = false>(options?: Options<ListUpcomingMeetingsData, ThrowOnError>): RequestResult<ListUpcomingMeetingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListUpcomingMeetingsResponses, unknown, ThrowOnError>({ url: '/owner/meetings', ...options });
+
+/**
+ * Free slots for a day
+ *
+ * Starts of the free slots for the meeting type on the day, ascending. The list reflects the moment of the request.
+ */
+export const listFreeSlots = <ThrowOnError extends boolean = false>(options: Options<ListFreeSlotsData, ThrowOnError>): RequestResult<ListFreeSlotsResponses, ListFreeSlotsErrors, ThrowOnError> => (options.client ?? client).post<ListFreeSlotsResponses, ListFreeSlotsErrors, ThrowOnError>({
+    url: '/slots',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

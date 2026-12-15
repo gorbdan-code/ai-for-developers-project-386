@@ -17,9 +17,9 @@
 ## Стек
 
 - TypeScript, монорепозиторий на pnpm workspaces: пакеты `packages/backend` и `packages/frontend`.
-- Бэкенд: Hono 5 + zod 4, OpenAPI 3.1 строится из zod-схем (`@hono/zod-openapi`).
+- Бэкенд: Hono 5 + zod 4; контракт API описан на TypeSpec (`packages/backend/contract/main.tsp`).
 - Фронтенд: Vite 8 + React 19 + React Router 8 + Mantine 9; клиентский SDK генерируется из OpenAPI через `@hey-api/openapi-ts`.
-- Тесты: Vitest 5 и Testing Library; проверки: oxlint, oxfmt, `tsc --noEmit` со `strict`.
+- Тесты: Vitest 5 и Testing Library, браузерный сценарий — Playwright; проверки: oxlint, oxfmt, `tsc --noEmit` со `strict`.
 - Вся разработка идёт в Docker-контейнерах: dev-образ на Node 24 с mise, pnpm, hk и git; версии зафиксированы в `mise.toml` и образе.
 - Git-хуки: hk и commitlint (Conventional Commits).
 - Хранилище — заглушка в памяти; база данных на этом шаге не используется.
@@ -49,16 +49,15 @@ cd ai-for-developers-project-386
 После `./bin/dev up` сервисы доступны на хосте:
 
 - фронтенд — http://localhost:5173 (запросы к `/api` dev-сервер проксирует на бэкенд);
-- health бэкенда — http://localhost:3000/api/health, ответ `{"status":"ok"}`;
-- OpenAPI-документ — http://localhost:3000/api/openapi.json.
+- health бэкенда — http://localhost:3000/api/health, ответ `{"status":"ok"}`.
 
 Основные команды на хосте:
 
 ```bash
 ./bin/dev up      # собрать образ, установить зависимости, запустить сервисы
-./bin/dev check   # все проверки: gate сгенерированного кода, линтер, формат, типы, тесты, сборка фронтенда
+./bin/dev check   # все проверки: gate сгенерированного кода, линтер, формат, типы, тесты, сборка фронтенда, браузерный сценарий
 ./bin/dev fix     # безопасные автофиксы линтера и форматтера
-./bin/dev gen     # перегенерировать packages/backend/openapi.json и packages/frontend/src/api/generated/**
+./bin/dev gen     # перегенерировать packages/backend/openapi.json, packages/backend/src/generated/** и packages/frontend/src/api/generated/**
 ./bin/dev down    # остановить сервисы
 ./bin/dev ps      # состояние сервисов
 ./bin/dev logs    # логи сервисов
