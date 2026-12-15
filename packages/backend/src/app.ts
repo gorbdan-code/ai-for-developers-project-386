@@ -1,5 +1,7 @@
 import { Hono, type Context } from "hono";
-import { CallCalendar } from "./calendar.ts";
+import { HTTPException } from "hono/http-exception";
+import type { z } from "zod";
+import { CallCalendar, type DomainResult } from "./calendar.ts";
 import type { ApiError, ErrorCode, ErrorDetail } from "./generated/zod/schemas.gen.ts";
 import {
   createMeetingBodySchema,
@@ -56,6 +58,21 @@ async function readJsonObject(c: Context): Promise<JsonObjectResult> {
   return { ok: true, value: parsed as Record<string, unknown> };
 }
 
+function jsonRoute<TInput, TOutput>(
+  schema: z.ZodType<TInput>,
+  handle: (input: TInput) => DomainResult<TOutput>,
+) {
+  return async (c: Context) => {
+    const body = await readJsonObject(c);
+    if (!body.ok) return validationFailure(c);
+    const parsed = validateBody(schema, body.value);
+    if (!parsed.ok) return validationFailure(c, parsed.details);
+    const result = handle(parsed.value);
+    if (!result.ok) return c.json(errorBody(result.error), 400);
+    return c.json(result.value, 200);
+  };
+}
+
 export interface AppOptions {
   now?: () => Date;
 }
@@ -66,53 +83,50 @@ function createApi(options: AppOptions = {}): Hono {
 
   api.get("/meeting-types", (c) => c.json(calendar.listMeetingTypes(), 200));
 
-  api.post("/owner/meeting-types", async (c) => {
-    const body = await readJsonObject(c);
-    if (!body.ok) return validationFailure(c);
-    const parsed = validateBody(createMeetingTypeBodySchema, body.value);
-    if (!parsed.ok) return validationFailure(c, parsed.details);
-    const result = calendar.createMeetingType(parsed.value);
-    if (!result.ok) return c.json(errorBody(result.error), 400);
-    return c.json(result.value, 200);
-  });
+  api.post(
+    "/owner/meeting-types",
+    jsonRoute(createMeetingTypeBodySchema, (input) => calendar.createMeetingType(input)),
+  );
 
   api.get("/owner/meetings", (c) => c.json(calendar.listUpcomingMeetings(), 200));
 
   api.get("/days", (c) => c.json(calendar.listBookingDays(), 200));
 
-  api.post("/slots", async (c) => {
-    const body = await readJsonObject(c);
-    if (!body.ok) return validationFailure(c);
-    const parsed = validateBody(listFreeSlotsBodySchema, body.value);
-    if (!parsed.ok) return validationFailure(c, parsed.details);
-    const result = calendar.listFreeSlots(parsed.value);
-    if (!result.ok) return c.json(errorBody(result.error), 400);
-    return c.json(result.value, 200);
-  });
+  api.post(
+    "/slots",
+    jsonRoute(listFreeSlotsBodySchema, (input) => calendar.listFreeSlots(input)),
+  );
 
-  api.post("/meetings", async (c) => {
-    const body = await readJsonObject(c);
-    if (!body.ok) return validationFailure(c);
-    const parsed = validateBody(createMeetingBodySchema, body.value);
-    if (!parsed.ok) return validationFailure(c, parsed.details);
-    const result = calendar.createMeeting(parsed.value);
-    if (!result.ok) return c.json(errorBody(result.error), 400);
-    return c.json(result.value, 200);
-  });
+  api.post(
+    "/meetings",
+    jsonRoute(createMeetingBodySchema, (input) => calendar.createMeeting(input)),
+  );
 
   api.get("/health", (c) => c.json({ status: "ok" }, 200));
 
   return api;
 }
 
-export const api = createApi();
+function isApiPath(path: string): boolean {
+  return path === "/api" || path.startsWith("/api/");
+}
 
 export function createApp(options: AppOptions = {}): Hono {
   const app = new Hono();
-  app.notFound((c) => c.json(errorBody("not_found"), 404));
-  app.onError((_error, c) => c.json(errorBody("internal_error"), 500));
-  app.route("/api", options.now === undefined ? api : createApi(options));
+  app.notFound((c) =>
+    isApiPath(c.req.path) ? c.json(errorBody("not_found"), 404) : c.text("404 Not Found", 404),
+  );
+  app.onError((error, c) => {
+    if (!isApiPath(c.req.path)) {
+      if (error instanceof HTTPException) {
+        const response = error.getResponse();
+        return c.newResponse(response.body, response);
+      }
+      console.error(error);
+      return c.text("Internal Server Error", 500);
+    }
+    return c.json(errorBody("internal_error"), 500);
+  });
+  app.route("/api", createApi(options));
   return app;
 }
-
-export const app = createApp();

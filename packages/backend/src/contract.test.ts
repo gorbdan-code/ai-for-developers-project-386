@@ -7,7 +7,9 @@ import {
   declaredPairs,
   openApiPaths,
   requestBodyIsValid,
+  resetValidatedResponsePairs,
   responseValidationErrors,
+  validatedResponsePairKeys,
 } from "./testing/openapi.ts";
 import {
   createMeetingBodySchema,
@@ -59,6 +61,8 @@ interface RequestCase {
 
 const VALID_254_EMAIL = `${"a".repeat(249)}@b.co`;
 const VALID_255_EMAIL = `${"a".repeat(250)}@b.co`;
+const FAMILY_EMOJI = "👨‍👩‍👧‍👦";
+const FLAG_EMOJI = "🇷🇺";
 
 const MEETING_TYPE_CASES: Array<[string, unknown]> = [
   ["valid", meetingType()],
@@ -81,8 +85,30 @@ const MEETING_TYPE_CASES: Array<[string, unknown]> = [
   ["name null", meetingType({ name: null })],
   ["name 100 chars", meetingType({ name: "я".repeat(100) })],
   ["name 101 chars", meetingType({ name: "я".repeat(101) })],
+  ["name 100 astral code points", meetingType({ name: "😀".repeat(100) })],
+  ["name 101 astral code points", meetingType({ name: "😀".repeat(101) })],
+  [
+    "name 100 mixed astral code points",
+    meetingType({ name: `${"😀".repeat(60)}${"я".repeat(40)}` }),
+  ],
+  [
+    "name 101 mixed astral code points",
+    meetingType({ name: `${"😀".repeat(60)}${"я".repeat(41)}` }),
+  ],
+  [
+    "name 100 code points with ZWJ family",
+    meetingType({ name: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(2)}` }),
+  ],
+  [
+    "name 101 code points with ZWJ family",
+    meetingType({ name: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(3)}` }),
+  ],
+  ["name 50 flags", meetingType({ name: FLAG_EMOJI.repeat(50) })],
+  ["name 51 flags", meetingType({ name: FLAG_EMOJI.repeat(51) })],
   ["description 1000 chars", meetingType({ description: "я".repeat(1000) })],
   ["description 1001 chars", meetingType({ description: "я".repeat(1001) })],
+  ["description 1000 astral code points", meetingType({ description: "😀".repeat(1000) })],
+  ["description 1001 astral code points", meetingType({ description: "😀".repeat(1001) })],
   ["description empty", meetingType({ description: "" })],
   ["description trailing space", meetingType({ description: "Описание " })],
   ["extra field", meetingType({ extra: true })],
@@ -142,6 +168,18 @@ const MEETING_CASES: Array<[string, unknown]> = [
   ["guestName trailing space", meetingBody({ guestName: "Иван " })],
   ["guestName 100 chars", meetingBody({ guestName: "я".repeat(100) })],
   ["guestName 101 chars", meetingBody({ guestName: "я".repeat(101) })],
+  ["guestName 100 astral code points", meetingBody({ guestName: "😀".repeat(100) })],
+  ["guestName 101 astral code points", meetingBody({ guestName: "😀".repeat(101) })],
+  [
+    "guestName 100 code points with ZWJ family",
+    meetingBody({ guestName: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(2)}` }),
+  ],
+  [
+    "guestName 101 code points with ZWJ family",
+    meetingBody({ guestName: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(3)}` }),
+  ],
+  ["guestName 50 flags", meetingBody({ guestName: FLAG_EMOJI.repeat(50) })],
+  ["guestName 51 flags", meetingBody({ guestName: FLAG_EMOJI.repeat(51) })],
   ["guestName number", meetingBody({ guestName: 42 })],
   ["guestEmail uppercase", meetingBody({ guestEmail: "IVAN@EXAMPLE.COM" })],
   ["guestEmail Cyrillic local", meetingBody({ guestEmail: "иван@example.com" })],
@@ -182,33 +220,40 @@ const CORPUS: RequestCase[] = [
   })),
 ];
 
+async function exerciseAllResponses(
+  app: ReturnType<typeof createApp>,
+  onResponse: (pair: string) => void,
+): Promise<void> {
+  async function call(method: string, path: string, init?: RequestInit): Promise<Response> {
+    const response = await contractRequest(app, method, `/api${path}`, init);
+    onResponse(`${method.toUpperCase()} ${path} ${response.status}`);
+    return response;
+  }
+
+  const createdResponse = await call("POST", "/owner/meeting-types", jsonBody(meetingType()));
+  const created = (await createdResponse.json()) as MeetingType;
+
+  await call("GET", "/meeting-types");
+  await call("POST", "/owner/meeting-types", jsonBody(meetingType()));
+  await call("GET", "/owner/meetings");
+  await call("GET", "/days");
+  await call("POST", "/slots", jsonBody(slotsBody({ meetingTypeId: created.id })));
+  await call("POST", "/slots", jsonBody(slotsBody({ meetingTypeId: UNKNOWN_MEETING_TYPE_ID })));
+  await call("POST", "/meetings", jsonBody(meetingBody({ meetingTypeId: created.id })));
+  await call(
+    "POST",
+    "/meetings",
+    jsonBody(meetingBody({ meetingTypeId: created.id, startsAt: "2026-12-21T10:11:00+03:00" })),
+  );
+  await call("GET", "/health");
+}
+
 describe("contract verification", () => {
   it("covers every declared (path, method, status) pair with contract-valid responses", async () => {
     const app = createApp({ now: () => NOW });
     const coverage = new Set<string>();
 
-    async function call(method: string, path: string, init?: RequestInit): Promise<Response> {
-      const response = await contractRequest(app, method, `/api${path}`, init);
-      coverage.add(`${method.toUpperCase()} ${path} ${response.status}`);
-      return response;
-    }
-
-    const createdResponse = await call("POST", "/owner/meeting-types", jsonBody(meetingType()));
-    const created = (await createdResponse.json()) as MeetingType;
-
-    await call("GET", "/meeting-types");
-    await call("POST", "/owner/meeting-types", jsonBody(meetingType()));
-    await call("GET", "/owner/meetings");
-    await call("GET", "/days");
-    await call("POST", "/slots", jsonBody(slotsBody({ meetingTypeId: created.id })));
-    await call("POST", "/slots", jsonBody(slotsBody({ meetingTypeId: UNKNOWN_MEETING_TYPE_ID })));
-    await call("POST", "/meetings", jsonBody(meetingBody({ meetingTypeId: created.id })));
-    await call(
-      "POST",
-      "/meetings",
-      jsonBody(meetingBody({ meetingTypeId: created.id, startsAt: "2026-12-21T10:11:00+03:00" })),
-    );
-    await call("GET", "/health");
+    await exerciseAllResponses(app, (pair) => coverage.add(pair));
 
     expect([...coverage].sort()).toEqual(declaredPairs().sort());
   });
@@ -229,11 +274,12 @@ describe("contract verification", () => {
   });
 
   it("validates every response body against paths[path][method].responses[status]", async () => {
+    resetValidatedResponsePairs();
     const app = createApp({ now: () => NOW });
-    const response = await contractRequest(app, "GET", "/api/days");
-    const body = (await response.json()) as unknown;
 
-    expect(responseValidationErrors("GET", "/days", 200, body)).toEqual([]);
+    await exerciseAllResponses(app, () => undefined);
+
+    expect(validatedResponsePairKeys()).toEqual(declaredPairs().sort());
   });
 
   it("rejects a corrupted response body and an undeclared status", async () => {
@@ -260,5 +306,32 @@ describe("contract verification", () => {
 
       expect(zodValid, `${testCase.label}: zod=${zodValid} ajv=${ajvValid}`).toBe(ajvValid);
     }
+  });
+
+  it("reports too_small and too_big issues for code point length violations", () => {
+    const tooSmall = createMeetingTypeBodySchema.safeParse(meetingType({ name: "" }));
+    expect(tooSmall.success).toBe(false);
+    expect(tooSmall.error?.issues).toContainEqual(
+      expect.objectContaining({ code: "too_small", origin: "string", path: ["name"], minimum: 1 }),
+    );
+
+    const tooBig = createMeetingTypeBodySchema.safeParse(meetingType({ name: "😀".repeat(101) }));
+    expect(tooBig.success).toBe(false);
+    expect(tooBig.error?.issues).toContainEqual(
+      expect.objectContaining({ code: "too_big", origin: "string", path: ["name"], maximum: 100 }),
+    );
+
+    const meetingTooBig = createMeetingBodySchema.safeParse(
+      meetingBody({ guestName: "😀".repeat(101) }),
+    );
+    expect(meetingTooBig.success).toBe(false);
+    expect(meetingTooBig.error?.issues).toContainEqual(
+      expect.objectContaining({
+        code: "too_big",
+        origin: "string",
+        path: ["guestName"],
+        maximum: 100,
+      }),
+    );
   });
 });

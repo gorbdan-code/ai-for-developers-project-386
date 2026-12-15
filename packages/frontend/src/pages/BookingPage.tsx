@@ -13,13 +13,8 @@ import { useApiRead } from "../api/useApiRead";
 import { AppLayout } from "../components/AppLayout";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
-import {
-  formatDateLong,
-  formatDayButton,
-  formatDurationWords,
-  formatTime,
-  SLOT_TIMES,
-} from "./booking/format";
+import { formatDurationWords } from "../formatDuration";
+import { formatDateLong, formatDayButton, formatTime, SLOT_TIMES } from "./booking/format";
 
 type BookingStep = "type" | "day" | "slot" | "form" | "result";
 
@@ -38,6 +33,34 @@ type FieldErrors = {
   guestName?: string;
   guestEmail?: string;
 };
+
+type RunIdRef = { current: number };
+type AbortRef = { current: AbortController | null };
+
+function cancelRun(runIdRef: RunIdRef, abortRef: AbortRef): void {
+  abortRef.current?.abort();
+  abortRef.current = null;
+  runIdRef.current += 1;
+}
+
+function beginRun(runIdRef: RunIdRef, abortRef: AbortRef): { runId: number; signal: AbortSignal } {
+  cancelRun(runIdRef, abortRef);
+  const controller = new AbortController();
+  abortRef.current = controller;
+  return { runId: runIdRef.current, signal: controller.signal };
+}
+
+function isRunCurrent(runIdRef: RunIdRef, runId: number): boolean {
+  return runId === runIdRef.current;
+}
+
+function currentRun(
+  runIdRef: RunIdRef,
+  abortRef: AbortRef,
+): { runId: number; signal: AbortSignal } | null {
+  if (abortRef.current === null) return null;
+  return { runId: runIdRef.current, signal: abortRef.current.signal };
+}
 
 export default function BookingPage() {
   const meetingTypes = useApiRead(() => listMeetingTypes());
@@ -64,47 +87,30 @@ export default function BookingPage() {
 
   useEffect(
     () => () => {
-      dayAbortRef.current?.abort();
-      dayRunIdRef.current += 1;
-      slotAbortRef.current?.abort();
-      slotRunIdRef.current += 1;
+      cancelRun(dayRunIdRef, dayAbortRef);
+      cancelRun(slotRunIdRef, slotAbortRef);
       formAttemptRef.current += 1;
     },
     [],
   );
 
-  function cancelDayRun() {
-    dayAbortRef.current?.abort();
-    dayAbortRef.current = null;
-    dayRunIdRef.current += 1;
-  }
-
-  function cancelSlotRun() {
-    slotAbortRef.current?.abort();
-    slotAbortRef.current = null;
-    slotRunIdRef.current += 1;
-  }
-
   function loadDaySlots(type: MeetingType, date: string) {
-    cancelSlotRun();
-    const runId = slotRunIdRef.current;
-    const controller = new AbortController();
-    slotAbortRef.current = controller;
+    const { runId, signal } = beginRun(slotRunIdRef, slotAbortRef);
     setSlotsState({ status: "loading" });
     void (async () => {
       let result;
       try {
         result = await listFreeSlots({
           body: { meetingTypeId: type.id, date },
-          signal: controller.signal,
+          signal,
         });
       } catch {
-        if (runId === slotRunIdRef.current) {
+        if (isRunCurrent(slotRunIdRef, runId)) {
           setSlotsState({ status: "error" });
         }
         return;
       }
-      if (runId !== slotRunIdRef.current) {
+      if (!isRunCurrent(slotRunIdRef, runId)) {
         return;
       }
       if (result.error !== undefined || result.data === undefined) {
@@ -136,7 +142,7 @@ export default function BookingPage() {
             body: { meetingTypeId: type.id, date },
             signal,
           });
-          if (runId !== dayRunIdRef.current) {
+          if (!isRunCurrent(dayRunIdRef, runId)) {
             return;
           }
           if (result.error === undefined && result.data !== undefined) {
@@ -145,12 +151,12 @@ export default function BookingPage() {
             mark = { status: "failed" };
           }
         } catch {
-          if (runId !== dayRunIdRef.current) {
+          if (!isRunCurrent(dayRunIdRef, runId)) {
             return;
           }
           mark = { status: "failed" };
         }
-        if (runId !== dayRunIdRef.current) {
+        if (!isRunCurrent(dayRunIdRef, runId)) {
           return;
         }
         setDayMarks((previous) => ({ ...previous, [date]: mark }));
@@ -159,24 +165,21 @@ export default function BookingPage() {
   }
 
   function beginDayLoad(type: MeetingType) {
-    cancelDayRun();
-    const runId = dayRunIdRef.current;
-    const controller = new AbortController();
-    dayAbortRef.current = controller;
+    const { runId, signal } = beginRun(dayRunIdRef, dayAbortRef);
     setDays(null);
     setDaysListError(false);
     setDayMarks({});
     void (async () => {
       let result;
       try {
-        result = await listBookingDays({ signal: controller.signal });
+        result = await listBookingDays({ signal });
       } catch {
-        if (runId === dayRunIdRef.current) {
+        if (isRunCurrent(dayRunIdRef, runId)) {
           setDaysListError(true);
         }
         return;
       }
-      if (runId !== dayRunIdRef.current) {
+      if (!isRunCurrent(dayRunIdRef, runId)) {
         return;
       }
       if (result.error !== undefined || result.data === undefined) {
@@ -190,12 +193,12 @@ export default function BookingPage() {
       }
       setDays(sortedDays);
       setDayMarks(initialMarks);
-      await runDayBatch(type, sortedDays, runId, controller.signal);
+      await runDayBatch(type, sortedDays, runId, signal);
     })();
   }
 
   function handleChooseType(type: MeetingType) {
-    cancelSlotRun();
+    cancelRun(slotRunIdRef, slotAbortRef);
     setSelectedType(type);
     setSelectedDay(null);
     setSelectedSlot(null);
@@ -214,14 +217,15 @@ export default function BookingPage() {
   }
 
   function handleRetryDayBatch() {
-    if (selectedType === null || days === null || dayAbortRef.current === null) {
+    const run = currentRun(dayRunIdRef, dayAbortRef);
+    if (selectedType === null || days === null || run === null) {
       return;
     }
     const failedDates = days.filter((date) => dayMarks[date]?.status === "failed");
     if (failedDates.length === 0) {
       return;
     }
-    void runDayBatch(selectedType, failedDates, dayRunIdRef.current, dayAbortRef.current.signal);
+    void runDayBatch(selectedType, failedDates, run.runId, run.signal);
   }
 
   function handleSelectDay(date: string) {
@@ -322,7 +326,7 @@ export default function BookingPage() {
   }
 
   function handleBackToDay() {
-    cancelSlotRun();
+    cancelRun(slotRunIdRef, slotAbortRef);
     formAttemptRef.current += 1;
     setSelectedSlot(null);
     setSlotMessage(null);
@@ -340,9 +344,9 @@ export default function BookingPage() {
     setStep("slot");
   }
 
-  function handleBackToType() {
-    cancelDayRun();
-    cancelSlotRun();
+  function resetBookingFlow(clearGuestDetails: boolean) {
+    cancelRun(dayRunIdRef, dayAbortRef);
+    cancelRun(slotRunIdRef, slotAbortRef);
     formAttemptRef.current += 1;
     setStep("type");
     setSelectedType(null);
@@ -355,27 +359,20 @@ export default function BookingPage() {
     setSlotMessage(null);
     setFieldErrors({});
     setFormError(null);
+    if (clearGuestDetails) {
+      setGuestName("");
+      setGuestEmail("");
+      setSubmitting(false);
+      setMeeting(null);
+    }
+  }
+
+  function handleBackToType() {
+    resetBookingFlow(false);
   }
 
   function handleBookAgain() {
-    cancelDayRun();
-    cancelSlotRun();
-    formAttemptRef.current += 1;
-    setStep("type");
-    setSelectedType(null);
-    setDays(null);
-    setDaysListError(false);
-    setDayMarks({});
-    setSelectedDay(null);
-    setSelectedSlot(null);
-    setSlotsState({ status: "idle" });
-    setSlotMessage(null);
-    setGuestName("");
-    setGuestEmail("");
-    setFieldErrors({});
-    setFormError(null);
-    setSubmitting(false);
-    setMeeting(null);
+    resetBookingFlow(true);
   }
 
   return (

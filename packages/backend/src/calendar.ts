@@ -15,7 +15,7 @@ const SLOT_STEP_MINUTES = 15;
 const SCHEDULE_START_MINUTES = 9 * 60;
 const SCHEDULE_END_MINUTES = 18 * 60;
 const BOOKING_WINDOW_DAYS = 14;
-const MOSCOW_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+03:00$/u;
+export const MOSCOW_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+03:00$/u;
 
 export type DomainResult<T> = { ok: true; value: T } | { ok: false; error: ErrorCode };
 

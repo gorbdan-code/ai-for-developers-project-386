@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import type { ApiError, Meeting, MeetingType } from "./generated/zod/schemas.gen.ts";
 import { assertValidComponent, contractRequest } from "./testing/openapi.ts";
@@ -156,6 +156,70 @@ describe("backend app", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.json()).toEqual({ status: "ok" });
+  });
+
+  it("creates a fresh isolated app with an empty store on every createApp call", async () => {
+    const first = createApp();
+    const second = createApp();
+
+    for (const app of [first, second]) {
+      const typesResponse = await contractRequest(app, "GET", "/api/meeting-types");
+      expect(await typesResponse.json()).toEqual([]);
+      const meetingsResponse = await contractRequest(app, "GET", "/api/owner/meetings");
+      expect(await meetingsResponse.json()).toEqual([]);
+    }
+
+    const created = await createMeetingType(first);
+    const firstTypes = await contractRequest(first, "GET", "/api/meeting-types");
+    expect(await firstTypes.json()).toEqual([created]);
+
+    const secondTypes = await contractRequest(second, "GET", "/api/meeting-types");
+    expect(await secondTypes.json()).toEqual([]);
+
+    const secondCreated = await createMeetingType(second);
+    expect(secondCreated.id).not.toBe(created.id);
+  });
+
+  it("scopes ApiError responses for unknown routes and methods to /api", async () => {
+    const app = appAt();
+
+    for (const [method, path] of [
+      ["GET", "/api/unknown"],
+      ["GET", "/api/meetings"],
+    ]) {
+      const response = await app.request(path, { method });
+      expect(response.status).toBe(404);
+      const body = (await response.json()) as ApiError;
+      expect(body.code).toBe("not_found");
+      expect(body).not.toHaveProperty("details");
+    }
+
+    for (const [method, path] of [
+      ["GET", "/unknown"],
+      ["POST", "/unknown"],
+      ["POST", "/health"],
+    ]) {
+      const response = await app.request(path, { method });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(await response.text()).toBe("404 Not Found");
+    }
+  });
+
+  it("uses the default error handler outside /api", async () => {
+    const app = createApp();
+    app.get("/boom", () => {
+      throw new Error("boom");
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const response = await app.request("/boom");
+      expect(response.status).toBe(500);
+      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(await response.text()).toBe("Internal Server Error");
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("reproduces the successful path of example 4.1", async () => {
@@ -441,6 +505,49 @@ describe("backend app", () => {
     expect(body.details?.filter((detail) => detail.field === "phone")).toHaveLength(1);
     expect(body.details?.filter((detail) => detail.field === "company")).toHaveLength(1);
     expect(body.details?.map((detail) => detail.field).sort()).toEqual(["company", "phone"]);
+  });
+
+  it("counts string lengths in Unicode code points", async () => {
+    const app = appAt();
+    const astralName = "😀".repeat(100);
+
+    const accepted = await contractRequest(
+      app,
+      "POST",
+      "/api/owner/meeting-types",
+      jsonBody({ ...MEETING_TYPE_BODY, name: astralName }),
+    );
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toMatchObject({ name: astralName });
+
+    const rejected = await contractRequest(
+      app,
+      "POST",
+      "/api/owner/meeting-types",
+      jsonBody({ ...MEETING_TYPE_BODY, name: "😀".repeat(101) }),
+    );
+    await expectValidationDetails(rejected, ["name"]);
+
+    const type = await createMeetingType(app, {
+      ...MEETING_TYPE_BODY,
+      name: "Другой тип",
+    });
+    const acceptedGuest = await contractRequest(
+      app,
+      "POST",
+      "/api/meetings",
+      jsonBody(meetingBody(type.id, { guestName: "😀".repeat(100) })),
+    );
+    expect(acceptedGuest.status).toBe(200);
+    expect(await acceptedGuest.json()).toMatchObject({ guestName: "😀".repeat(100) });
+
+    const rejectedGuest = await contractRequest(
+      app,
+      "POST",
+      "/api/meetings",
+      jsonBody(meetingBody(type.id, { guestName: "😀".repeat(101) })),
+    );
+    await expectValidationDetails(rejectedGuest, ["guestName"]);
   });
 
   it("reports all schema violations from one safeParse", async () => {

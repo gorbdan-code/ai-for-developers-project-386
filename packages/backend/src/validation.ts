@@ -5,8 +5,8 @@ import {
   listFreeSlotsRequestSchema,
 } from "./generated/zod/schemas.gen.ts";
 import type { ErrorDetail } from "./generated/zod/schemas.gen.ts";
+import { MOSCOW_DATE_TIME_PATTERN } from "./calendar.ts";
 
-const STARTS_AT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+03:00$/u;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
 function isLeapYear(year: number): boolean {
@@ -14,7 +14,7 @@ function isLeapYear(year: number): boolean {
 }
 
 export function isCalendarValidStartsAt(value: string): boolean {
-  const match = STARTS_AT_PATTERN.exec(value);
+  const match = MOSCOW_DATE_TIME_PATTERN.exec(value);
   if (match === null) return false;
 
   const year = Number(match[1]);
