@@ -41,3 +41,4 @@ minimumReleaseAgeExclude:
   - "@oxlint/binding-win32-x64-msvc@1.98.0"
   - oxfmt@0.83.0
   - oxlint@1.98.0
+  - "@types/react@19.3.4"
