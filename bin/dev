@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DC=(docker compose --project-directory "$ROOT" -f "$ROOT/compose.yaml")
+
+usage() {
+  cat <<'EOF'
+Usage: bin/dev <command> [args...]
+
+Commands:
+  up                  Build the dev image, install dependencies, start services and wait for healthchecks
+  down                Stop and remove services (named volumes are kept)
+  logs [service...]   Follow service logs
+  ps                  Show service status
+  shell [service]     Open a shell in a running service container (default: dev)
+  exec <cmd...>       Run a command in the running dev container
+  run <cmd...>        Run a one-off command in a fresh dev container
+  install             Run mise install task (dependencies from lockfile)
+  check               Run mise check task (ticket 04)
+  fix                 Run mise fix task (ticket 04)
+  gen                 Run mise gen task (ticket 04)
+  help                Show this help
+EOF
+}
+
+die() {
+  echo "dev: $*" >&2
+  exit 1
+}
+
+# Quick task commands run through exec in the already-running dev container when
+# available, and fall back to a one-off run --rm container otherwise.
+run_task() {
+  local task="$1"
+  if "${DC[@]}" ps --status running --services 2>/dev/null | grep -qx "dev"; then
+    "${DC[@]}" exec -T dev mise run "$task"
+  else
+    "${DC[@]}" run --rm -T dev mise run "$task"
+  fi
+}
+
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  up)
+    "${DC[@]}" build
+    "${DC[@]}" run --rm -T dev mise run install
+    "${DC[@]}" up -d --wait
+    ;;
+  down)
+    "${DC[@]}" down --remove-orphans
+    # Docker creates empty mountpoint dirs for the named node_modules volumes on
+    # the host bind mount. Remove only empty dirs so real dependencies are never
+    # deleted.
+    for dir in \
+      "$ROOT/node_modules" \
+      "$ROOT/packages/backend/node_modules" \
+      "$ROOT/packages/frontend/node_modules"; do
+      if [ -d "$dir" ]; then
+        rmdir "$dir" 2>/dev/null || true
+      fi
+    done
+    ;;
+  logs)
+    "${DC[@]}" logs -f "$@"
+    ;;
+  ps | status)
+    "${DC[@]}" ps "$@"
+    ;;
+  shell)
+    service="${1:-dev}"
+    [ $# -gt 0 ] && shift
+    "${DC[@]}" exec "$service" bash -l "$@"
+    ;;
+  exec)
+    if [ "${1:-}" = "--" ]; then shift; fi
+    [ $# -gt 0 ] || die "exec requires a command"
+    "${DC[@]}" exec dev "$@"
+    ;;
+  run)
+    if [ "${1:-}" = "--" ]; then shift; fi
+    [ $# -gt 0 ] || die "run requires a command"
+    "${DC[@]}" run --rm dev "$@"
+    ;;
+  install | check | fix | gen)
+    run_task "$cmd"
+    ;;
+  help | -h | --help)
+    usage
+    ;;
+  *)
+    usage >&2
+    die "unknown command: $cmd"
+    ;;
+esac
