@@ -4,11 +4,28 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Dev-образ собирается; базовый образ Node закреплён по digest; внутри доступны Node, mise, pnpm, hk и git
-- [ ] Обёртка на хосте поднимает окружение одной командой, останавливает одной командой, показывает логи и даёт shell контейнера
-- [ ] Версии инструментов зафиксированы в `mise.toml`; установка зависимостей идёт по lock-файлу
-- [ ] На хосте не появляется `node_modules`; файл, созданный в контейнере, на хосте принадлежит пользователю
-- [ ] Конфигурация Dev Containers использует тот же образ, что и разработка
-- [ ] Артефакты сборки, покрытие, локальные переопределения тулчейна и снимки страниц игнорируются git
+- [x] Dev-образ собирается; базовый образ Node закреплён по digest; внутри доступны Node, mise, pnpm, hk и git
+- [x] Обёртка на хосте поднимает окружение одной командой, останавливает одной командой, показывает логи и даёт shell контейнера
+- [x] Версии инструментов зафиксированы в `mise.toml`; установка зависимостей идёт по lock-файлу
+- [x] На хосте не появляется `node_modules`; файл, созданный в контейнере, на хосте принадлежит пользователю
+- [x] Конфигурация Dev Containers использует тот же образ, что и разработка
+- [x] Артефакты сборки, покрытие, локальные переопределения тулчейна и снимки страниц игнорируются git
+
+## Comments
+
+Проверено на macOS arm64, Docker Desktop 29.10.1, Compose v5.8.1.
+
+Версии: Node 24.24.0 (`node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8`), mise v2026.12.8 (ARG в `Dockerfile`), pnpm 12.29.0, hk 2.17.0 (в `mise.toml` и `package.json`, lock в `pnpm-lock.yaml`).
+
+- Сборка образа: `docker compose build` -> `Image call-calendar-dev:local Built`. Внутри образа: `node -v` -> `v24.24.0`, `mise --version` -> `2026.12.8`, `pnpm --version` -> `12.29.0`, `hk --version` -> `hk 2.17.0`, `git --version` -> `git version 2.39.5`.
+- Контрольная точка: `./bin/dev up` -> `backend-1 ... Up (healthy) 0.0.0.0:3000->3000/tcp`, `dev-1 ... Up (healthy)`, `frontend-1 ... Up (healthy) 0.0.0.0:5173->5173/tcp`. `./bin/dev ps` показывает все три сервиса healthy.
+- HTTP на хосте: `curl -fsS http://127.0.0.1:3000/health` -> `{"status":"ok"}`; `curl -fsS http://127.0.0.1:5173/` -> HTML заглушки.
+- Обёртка: `./bin/dev exec node -e 'console.log("exec-ok", process.cwd())'` -> `exec-ok /workspace`; `./bin/dev exec node -v` -> `v24.24.0`; `./bin/dev exec pnpm -v` -> `12.29.0`; `./bin/dev exec hk --version` -> `hk 2.17.0`; `./bin/dev exec git --version` -> `git version 2.39.5`; `./bin/dev run node -e '...'` -> `one-off-ok /workspace`. `./bin/dev install` -> `pnpm install --frozen-lockfile` -> `Already up to date`.
+- Права: `./bin/dev exec sh -lc 'echo hello > /workspace/.container-owned-test'`; на хосте `stat -f '%Su:%Sg %N' .container-owned-test` -> `gorbdan:staff .container-owned-test`.
+- `node_modules`: зависимости устанавливаются в именованные volume `node_modules_root`, `node_modules_backend`, `node_modules_frontend` (префикс проекта Compose — имя каталога worktree). На хосте каталоги пусты; Docker Desktop создаёт пустые mountpoint-каталоги `node_modules` на хосте, пока контейнеры запущены (после `./bin/dev down` удалены). Файлов зависимостей на хосте нет.
+- Заглушки заслонок: `./bin/dev check`, `./bin/dev fix`, `./bin/dev gen` -> exit 1 с сообщением `mise run <task> is not implemented yet: ticket 04 ...`; проверено и через `exec` (сервисы запущены), и через `run --rm` (сервисы остановлены).
+- Остановка: `./bin/dev down` -> все контейнеры и сеть проекта удалены; именованные volume сохраняются.
+
+Решения для следующих тикетов: подкоманды обёртки `up`, `down`, `logs`, `ps`, `shell`, `exec`, `run`, `install`, `check`, `fix`, `gen`; `exec` — в уже запущенный `dev`-контейнер, `run` — разовый `run --rm`, задачи `install/check/fix/gen` сами выбирают `exec`, если `dev` запущен, иначе `run --rm`. Имя Compose-проекта не задано явно: оно берётся из имени каталога worktree, поэтому у каждого worktree свои контейнеры и volume; опубликованные порты 3000 и 5173 фиксированы, поэтому одновременно сервисы может держать только один worktree. Заглушки для замены: `packages/backend/dev-placeholder.mjs` (тикет 02) и `packages/frontend/dev-placeholder.mjs` (тикет 03), вместе с полем `scripts.dev` в соответствующих `package.json`; healthcheck бэкенда ждёт `/health` на 3000, фронтенда — `/` на 5173, фронтенд должен слушать `0.0.0.0`.
