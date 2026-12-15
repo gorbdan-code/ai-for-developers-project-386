@@ -49,6 +49,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Записаться на встречу" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
+    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
   });
 
   it("opens the booking page with keyboard activation", async () => {
@@ -60,6 +61,7 @@ describe("App", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.getByTestId("location")).toHaveTextContent("/booking");
+    expect(screen.getByRole("heading", { name: "Запись на встречу" })).toBeInTheDocument();
   });
 
   it("shows the booking page header and heading", () => {
