@@ -16,6 +16,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
+# Playwright browser and system libraries for the e2e scenario in ./bin/dev check.
+# The version matches @playwright/test in package.json.
+RUN npm install --global @playwright/test@1.66.0 \
+    && playwright install --with-deps chromium \
+    && rm -rf /root/.npm /var/lib/apt/lists/*
+
 RUN curl -fsSL https://mise.jdx.dev/install.sh \
     | env MISE_VERSION="${MISE_VERSION}" MISE_INSTALL_PATH=/usr/local/bin/mise sh
 
