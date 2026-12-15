@@ -61,6 +61,8 @@ interface RequestCase {
 
 const VALID_254_EMAIL = `${"a".repeat(249)}@b.co`;
 const VALID_255_EMAIL = `${"a".repeat(250)}@b.co`;
+const FAMILY_EMOJI = "👨‍👩‍👧‍👦";
+const FLAG_EMOJI = "🇷🇺";
 
 const MEETING_TYPE_CASES: Array<[string, unknown]> = [
   ["valid", meetingType()],
@@ -93,6 +95,16 @@ const MEETING_TYPE_CASES: Array<[string, unknown]> = [
     "name 101 mixed astral code points",
     meetingType({ name: `${"😀".repeat(60)}${"я".repeat(41)}` }),
   ],
+  [
+    "name 100 code points with ZWJ family",
+    meetingType({ name: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(2)}` }),
+  ],
+  [
+    "name 101 code points with ZWJ family",
+    meetingType({ name: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(3)}` }),
+  ],
+  ["name 50 flags", meetingType({ name: FLAG_EMOJI.repeat(50) })],
+  ["name 51 flags", meetingType({ name: FLAG_EMOJI.repeat(51) })],
   ["description 1000 chars", meetingType({ description: "я".repeat(1000) })],
   ["description 1001 chars", meetingType({ description: "я".repeat(1001) })],
   ["description 1000 astral code points", meetingType({ description: "😀".repeat(1000) })],
@@ -158,6 +170,16 @@ const MEETING_CASES: Array<[string, unknown]> = [
   ["guestName 101 chars", meetingBody({ guestName: "я".repeat(101) })],
   ["guestName 100 astral code points", meetingBody({ guestName: "😀".repeat(100) })],
   ["guestName 101 astral code points", meetingBody({ guestName: "😀".repeat(101) })],
+  [
+    "guestName 100 code points with ZWJ family",
+    meetingBody({ guestName: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(2)}` }),
+  ],
+  [
+    "guestName 101 code points with ZWJ family",
+    meetingBody({ guestName: `${FAMILY_EMOJI.repeat(14)}${"я".repeat(3)}` }),
+  ],
+  ["guestName 50 flags", meetingBody({ guestName: FLAG_EMOJI.repeat(50) })],
+  ["guestName 51 flags", meetingBody({ guestName: FLAG_EMOJI.repeat(51) })],
   ["guestName number", meetingBody({ guestName: 42 })],
   ["guestEmail uppercase", meetingBody({ guestEmail: "IVAN@EXAMPLE.COM" })],
   ["guestEmail Cyrillic local", meetingBody({ guestEmail: "иван@example.com" })],
