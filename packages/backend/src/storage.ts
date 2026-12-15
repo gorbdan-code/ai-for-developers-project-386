@@ -1,30 +1,33 @@
-// In-memory storage stub for the app skeleton. Choosing a database is deferred
-// to the next step; the app starts without one.
-export interface Storage {
-  get(key: string): unknown;
-  set(key: string, value: unknown): void;
-  delete(key: string): boolean;
-  clear(): void;
+import type { Meeting, MeetingType } from "./generated/zod/schemas.gen.ts";
+
+// In-memory calendar storage. The process holds all data; a new instance starts empty.
+export class CalendarStorage {
+  readonly #meetingTypes: MeetingType[] = [];
+  readonly #meetings: Meeting[] = [];
+
+  listMeetingTypes(): MeetingType[] {
+    return [...this.#meetingTypes];
+  }
+
+  findMeetingType(id: string): MeetingType | undefined {
+    return this.#meetingTypes.find((meetingType) => meetingType.id === id);
+  }
+
+  hasMeetingType(name: string, durationMinutes: number): boolean {
+    return this.#meetingTypes.some(
+      (meetingType) => meetingType.name === name && meetingType.durationMinutes === durationMinutes,
+    );
+  }
+
+  addMeetingType(meetingType: MeetingType): void {
+    this.#meetingTypes.push(meetingType);
+  }
+
+  listMeetings(): Meeting[] {
+    return [...this.#meetings];
+  }
+
+  addMeeting(meeting: Meeting): void {
+    this.#meetings.push(meeting);
+  }
 }
-
-export class InMemoryStorage implements Storage {
-  readonly #entries = new Map<string, unknown>();
-
-  get(key: string): unknown {
-    return this.#entries.get(key);
-  }
-
-  set(key: string, value: unknown): void {
-    this.#entries.set(key, value);
-  }
-
-  delete(key: string): boolean {
-    return this.#entries.delete(key);
-  }
-
-  clear(): void {
-    this.#entries.clear();
-  }
-}
-
-export const storage: Storage = new InMemoryStorage();
