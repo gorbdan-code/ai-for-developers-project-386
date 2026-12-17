@@ -92,13 +92,18 @@ describe("static frontend serving", () => {
     }
   });
 
+  it("keeps plain-text 404 when FRONTEND_DIST_DIR does not exist", async () => {
+    const app = createApp({ frontendDistDir: join(tempRoot, "missing") });
+
+    const response = await app.request("/booking");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(await response.text()).toBe("404 Not Found");
+  });
+
   it("keeps plain-text 404 for non-API routes when FRONTEND_DIST_DIR is unset or empty", async () => {
     for (const value of [undefined, ""]) {
-      if (value === undefined) {
-        vi.stubEnv("FRONTEND_DIST_DIR", undefined);
-      } else {
-        vi.stubEnv("FRONTEND_DIST_DIR", value);
-      }
+      vi.stubEnv("FRONTEND_DIST_DIR", value);
       const response = await createApp().request("/booking");
       expect(response.status).toBe(404);
       expect(response.headers.get("content-type")).toContain("text/plain");
