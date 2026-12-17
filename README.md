@@ -67,6 +67,52 @@ cd ai-for-developers-project-386
 
 Изменение считается готовым, когда команда `./bin/dev check` завершилась с кодом 0. Git-хуки дублируют часть проверок перед коммитом и push: pre-commit запускает линтер и форматтер на staged-файлах, commit-msg проверяет сообщение по Conventional Commits, pre-push запускает `./bin/dev check`.
 
+## Деплой, MCP и хранение данных
+
+Приложение задеплоено на Render: https://call-calendar-x5op.onrender.com. Это web-сервис `call-calendar` на бесплатном тарифе (регион Frankfurt), автодеплой с ветки `main`. Render собирает образ по `Dockerfile` из корня репозитория; процесс слушает порт из `PORT` и отдаёт из одного процесса и API, и собранный фронтенд. Healthcheck сервиса — `/api/health`, ответ `{"status":"ok"}`.
+
+MCP-сервер Render подключается проектной конфигурацией `opencode.json` в корне репозитория:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "render": {
+        "type": "remote",
+        "url": "https://mcp.render.com/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:~/.secrets/render-api-key}"
+        }
+      }
+    }
+  }
+}
+```
+
+Вход через OAuth в OpenCode не работает: сервер авторизации Render не поддерживает динамическую регистрацию клиентов и Client ID Metadata Document, поэтому OpenCode отвечает `Incompatible auth server: does not support dynamic client registration`. Вместо OAuth конфигурация передаёт API-ключ Render из файла вне репозитория.
+
+Порядок подключения:
+
+1. Создайте API-ключ в Render: Dashboard → Account Settings → API Keys (см. [документацию MCP-сервера Render](https://render.com/docs/mcp-server), раздел Setup).
+2. Сохраните ключ в файл `~/.secrets/render-api-key` вне репозитория с правами 600:
+
+   ```bash
+   mkdir -p ~/.secrets
+   chmod 700 ~/.secrets
+   read -rsp 'Render API key: ' RENDER_API_KEY && printf '%s' "$RENDER_API_KEY" > ~/.secrets/render-api-key
+   chmod 600 ~/.secrets/render-api-key
+   unset RENDER_API_KEY
+   ```
+
+3. Запустите OpenCode в корне репозитория: он читает `opencode.json` и подставляет содержимое файла в заголовок `Authorization`. Значение ключа в репозиторий не попадает.
+4. Проверьте подключение командой `opencode mcp list`: сервер `render` должен быть в списке подключённых.
+
+Remote MCP и подстановка значения из файла описаны в [документации OpenCode по MCP-серверам](https://opencode.ai/docs/mcp-servers/) (разделы Remote и Variables). Не коммитьте ключ, токены и идентификаторы сессий.
+
+Хранилище данных — в памяти и при старте пустое: ни типов встреч, ни встреч нет, демо-данные не предзаполняются. Данные теряются при перезапуске сервиса и после того, как бесплатный сервис Render засыпает примерно через 15 минут без запросов. Для проверки сценария по публичной ссылке создайте тип встречи и запись в одном сеансе.
+
 ---
 
 <details>
