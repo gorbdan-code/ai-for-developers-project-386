@@ -71,22 +71,15 @@ cd ai-for-developers-project-386
 
 Приложение задеплоено на Render: https://call-calendar-x5op.onrender.com. Это web-сервис `call-calendar` на бесплатном тарифе (регион Frankfurt), автодеплой с ветки `main`. Render собирает образ по `Dockerfile` из корня репозитория; процесс слушает порт из `PORT` и отдаёт из одного процесса и API, и собранный фронтенд. Healthcheck сервиса — `/api/health`, ответ `{"status":"ok"}`.
 
-MCP-сервер Render подключается проектной конфигурацией `opencode.json` в корне репозитория:
+MCP-сервер Render подключается проектной конфигурацией [opencode.json](opencode.json) в корне репозитория. В ней важны поля `mcp.servers.render`:
 
 ```json
 {
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "render": {
-        "type": "remote",
-        "url": "https://mcp.render.com/mcp",
-        "oauth": false,
-        "headers": {
-          "Authorization": "Bearer {file:~/.secrets/render-api-key}"
-        }
-      }
-    }
+  "type": "remote",
+  "url": "https://mcp.render.com/mcp",
+  "oauth": false,
+  "headers": {
+    "Authorization": "Bearer {file:~/.secrets/render-api-key}"
   }
 }
 ```
