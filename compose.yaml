@@ -6,6 +6,7 @@ x-dev-image: &dev-image
   build:
     context: .
     dockerfile: Dockerfile
+    target: dev
   image: call-calendar-dev:local
 
 x-workspace-volumes: &workspace-volumes

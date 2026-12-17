@@ -2,7 +2,7 @@
 
 # Dev image shared by Compose services and Dev Containers.
 # Base image is pinned by digest; tool versions live in mise.toml.
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS dev
 
 ARG MISE_VERSION=v2026.12.8
 
@@ -49,3 +49,32 @@ RUN printf '%s\n' \
 
 # Interactive shells also see toolchains through mise activation.
 RUN printf 'eval "$(mise activate bash)"\n' >> /root/.bashrc
+
+# Production image: a single Node process serves the API and the built frontend.
+# Dependencies are installed from the lockfile and the frontend bundle is built
+# inside the image; no host build artifacts or secrets are copied.
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS production
+
+WORKDIR /app
+
+RUN npm install --global pnpm@12.29.0 \
+    && rm -rf /root/.npm
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/backend/package.json packages/backend/package.json
+COPY packages/frontend/package.json packages/frontend/package.json
+RUN pnpm install --frozen-lockfile \
+    --filter @call-calendar/backend... \
+    --filter @call-calendar/frontend...
+
+COPY packages/backend packages/backend
+COPY packages/frontend packages/frontend
+RUN pnpm --filter @call-calendar/frontend build
+
+ENV NODE_ENV=production \
+    PORT=3000 \
+    FRONTEND_DIST_DIR=/app/packages/frontend/dist
+
+EXPOSE 3000
+
+CMD ["node", "packages/backend/src/index.ts"]
