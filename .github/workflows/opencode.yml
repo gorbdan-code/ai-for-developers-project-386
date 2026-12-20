@@ -67,9 +67,12 @@ jobs:
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           # Позиция комментария к строке кода: в общем комментарии пусто. Для
-          # комментария к устаревшей части диффа GitHub присылает original_line.
+          # комментария к устаревшей части диффа GitHub присылает original_line,
+          # для многострочного — start_line, для удалённой строки — side.
           COMMENT_PATH: ${{ github.event.comment.path }}
+          COMMENT_START_LINE: ${{ github.event.comment.start_line || github.event.comment.original_start_line }}
           COMMENT_LINE: ${{ github.event.comment.line || github.event.comment.original_line }}
+          COMMENT_SIDE: ${{ github.event.comment.side }}
           COMMENT_DIFF_HUNK: ${{ github.event.comment.diff_hunk }}
           # На раннере некому ответить на вопрос агента, а Render MCP без ключа
           # только мешает: ключ лежит в файле вне репозитория.
@@ -88,7 +91,10 @@ jobs:
             For a review comment on a code line the position is file $COMMENT_PATH, line $COMMENT_LINE,
             and the surrounding diff hunk is:
             $COMMENT_DIFF_HUNK
+            A multi-line comment starts at line $COMMENT_START_LINE and ends at line $COMMENT_LINE.
+            Side $COMMENT_SIDE is RIGHT for an added line and LEFT for a removed line.
             If the file is empty, the comment is a general comment and has no code position.
+            If the file is set and the line is empty, the comment is about the whole file.
             Comment:
             $COMMENT_BODY
           " < /dev/null
