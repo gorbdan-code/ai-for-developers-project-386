@@ -49,13 +49,15 @@ jobs:
       - name: Scan lockfile
         id: scan
         run: |
-          set -uo pipefail
-          mkdir -p .audit
+          # Раннер запускает шаг с `bash -e`, поэтому errexit выключается явно:
+          # код 1 у сканера означает находки, а не сбой шага.
+          set +e
+          mkdir -p osv-audit
           "$RUNNER_TEMP/osv-scanner" scan source --format=json --lockfile=pnpm-lock.yaml \
-            > .audit/osv-report.json 2> .audit/osv-scanner.log
+            > osv-audit/osv-report.json 2> osv-audit/osv-scanner.log
           code=$?
           set -euo pipefail
-          echo "$code" > .audit/osv-exit-code.txt
+          echo "$code" > osv-audit/osv-exit-code.txt
           case "$code" in
             0) status=clean ;;
             1) status=findings ;;
@@ -64,14 +66,14 @@ jobs:
           esac
           echo "status=$status" >> "$GITHUB_OUTPUT"
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          cat .audit/osv-scanner.log
+          cat osv-audit/osv-scanner.log
 
       - name: Upload scan artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: osv-scan
-          path: .audit/
+          path: osv-audit/
           if-no-files-found: error
 
       # CLI агента — инструмент раннера, версия закреплена, кэш выключен, как в
@@ -110,7 +112,7 @@ jobs:
           You are the coding agent of the repository __REPOSITORY__, started by GitHub Actions on a schedule or on demand.
           OSV-Scanner scanned the lockfile pnpm-lock.yaml. Do not modify, create or delete any file in the repository, do not add scanner exceptions and do not update dependencies.
 
-          Scan status: __STATUS__ (exit code __EXIT_CODE__). The scan report is the file .audit/osv-report.json and the scanner log is .audit/osv-scanner.log.
+          Scan status: __STATUS__ (exit code __EXIT_CODE__). The scan report is the file osv-audit/osv-report.json and the scanner log is osv-audit/osv-scanner.log.
           Exit code meaning: 0 — packages were scanned and no vulnerabilities were found; 1 — vulnerabilities were found; 127 — scanner error; 128 — no packages were recognized.
 
           1. Read the report and list every vulnerability: package, version, id, aliases, summary and the fixed version when the report has it.
