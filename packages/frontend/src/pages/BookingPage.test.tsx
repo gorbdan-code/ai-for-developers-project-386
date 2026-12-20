@@ -442,6 +442,22 @@ describe("BookingPage step 3: slot", () => {
     expect(screen.queryByText("На этот день свободных слотов нет")).not.toBeInTheDocument();
   });
 
+  it("keeps the unavailable word out of sight and explains gray cells near the grid", async () => {
+    const user = userEvent.setup();
+    const { openDeferred } = await openSlotStep(user);
+
+    await act(async () => {
+      openDeferred.resolve(ok([slotAt("2026-12-21", "10:00")]));
+    });
+
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    expect(screen.getByText("Серые слоты недоступны")).toBeInTheDocument();
+    const occupied = screen.getByRole("button", { name: "09:00 недоступно" });
+    expect(occupied).toBeDisabled();
+    expect(occupied).toHaveAccessibleName("09:00 недоступно");
+    expect(within(occupied).getByText("недоступно")).toHaveClass("mantine-VisuallyHidden-root");
+  });
+
   it("shows the slot read error with retry and reloads slots for the same day", async () => {
     const user = userEvent.setup();
     listMeetingTypesMock.mockResolvedValue(ok(meetingTypes));
