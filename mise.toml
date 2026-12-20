@@ -56,6 +56,10 @@ if [ "$status" -ne 0 ]; then
 fi
 """
 
+[tasks."test:e2e:unit"]
+description = "Unit-test the browser scenario runner helpers"
+run = "node --test e2e/artifacts.test.mjs"
+
 [tasks."test:e2e"]
 description = "Run the browser guest flow against the real backend on free ports"
 run = "node e2e/run.mjs"
@@ -78,6 +82,7 @@ pnpm --filter @call-calendar/frontend typecheck
 pnpm --filter @call-calendar/backend test
 pnpm --filter @call-calendar/frontend test
 pnpm --filter @call-calendar/frontend build
+mise run test:e2e:unit
 mise run test:e2e
 """
 

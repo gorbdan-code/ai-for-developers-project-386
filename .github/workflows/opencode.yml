@@ -66,9 +66,10 @@ jobs:
           AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
           COMMENT_BODY: ${{ github.event.comment.body }}
-          # Позиция комментария к строке кода: в общем комментарии пусто.
+          # Позиция комментария к строке кода: в общем комментарии пусто. Для
+          # комментария к устаревшей части диффа GitHub присылает original_line.
           COMMENT_PATH: ${{ github.event.comment.path }}
-          COMMENT_LINE: ${{ github.event.comment.line }}
+          COMMENT_LINE: ${{ github.event.comment.line || github.event.comment.original_line }}
           COMMENT_DIFF_HUNK: ${{ github.event.comment.diff_hunk }}
           # На раннере некому ответить на вопрос агента, а Render MCP без ключа
           # только мешает: ключ лежит в файле вне репозитория.
@@ -87,6 +88,7 @@ jobs:
             For a review comment on a code line the position is file $COMMENT_PATH, line $COMMENT_LINE,
             and the surrounding diff hunk is:
             $COMMENT_DIFF_HUNK
+            If the file is empty, the comment is a general comment and has no code position.
             Comment:
             $COMMENT_BODY
           " < /dev/null
