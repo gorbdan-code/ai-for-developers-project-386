@@ -1,5 +1,6 @@
 {
   "name": "call-calendar",
+  "version": "1.0.0",
   "private": true,
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
@@ -12,6 +13,5 @@
   "engines": {
     "node": "24.24.0"
   },
-  "packageManager": "pnpm@12.29.0",
-  "version": "1.0.0"
+  "packageManager": "pnpm@12.29.0"
 }
