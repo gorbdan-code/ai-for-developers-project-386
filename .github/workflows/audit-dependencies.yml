@@ -5,7 +5,7 @@ name: Audit dependencies
 # сценарий.
 on:
   schedule:
-    - cron: '41 6 * * 3'
+    - cron: "41 6 * * 3"
   workflow_dispatch:
 
 permissions: {}
@@ -33,8 +33,8 @@ jobs:
       # поведение вместе с новым релизом.
       - name: Install OSV-Scanner
         env:
-          OSV_SCANNER_VERSION: '2.8.0'
-          OSV_SCANNER_SHA256: '8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494'
+          OSV_SCANNER_VERSION: "2.8.0"
+          OSV_SCANNER_SHA256: "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/osv-scanner" \

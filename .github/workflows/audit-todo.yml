@@ -5,13 +5,13 @@ name: Audit TODO markers
 # только в необязательном учебном отчёте, который расписание не передаёт.
 on:
   schedule:
-    - cron: '17 9 * * 1'
+    - cron: "17 9 * * 1"
   workflow_dispatch:
     inputs:
       training_report:
-        description: 'Учебный отчёт для проверки создания issue. Пусто — обычный аудит.'
+        description: "Учебный отчёт для проверки создания issue. Пусто — обычный аудит."
         required: false
-        default: ''
+        default: ""
 
 permissions: {}
 
