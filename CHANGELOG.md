@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/gorbdan-code/ai-for-developers-project-386/compare/v1.0.0...v1.0.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** keep the dependency audit running on scanner findings ([#48](https://github.com/gorbdan-code/ai-for-developers-project-386/issues/48)) ([c2ac4cc](https://github.com/gorbdan-code/ai-for-developers-project-386/commit/c2ac4cc0f564af03e186a5304837eebffb6929ea))
+* **frontend:** keep the unavailable slot label out of sight on narrow screens ([#42](https://github.com/gorbdan-code/ai-for-developers-project-386/issues/42)) ([#44](https://github.com/gorbdan-code/ai-for-developers-project-386/issues/44)) ([18655b3](https://github.com/gorbdan-code/ai-for-developers-project-386/commit/18655b34969f490e6bdecc0872eb1c899b4b6f99))
+
 ## 1.0.0 (2026-12-17)
 
 ### Features
