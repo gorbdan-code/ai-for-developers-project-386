@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveArtifacts } from "./artifacts.mjs";
 
 const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = join(repoRoot, "packages/frontend/dist");
@@ -165,7 +166,8 @@ async function main() {
   }
 
   const frontendServer = createStaticProxyServer(backendPort);
-  const artifactsDir = mkdtempSync(join(tmpdir(), "call-calendar-e2e-"));
+  const { artifactsDir, outputDir } = resolveArtifacts(process.env, tmpdir());
+  const artifactsRoot = process.env.E2E_ARTIFACTS_DIR;
   let exitCode = 1;
   try {
     await listen(frontendServer, frontendPort);
@@ -185,7 +187,7 @@ async function main() {
             ...process.env,
             E2E_BASE_URL: baseUrl,
             E2E_API_URL: apiUrl,
-            E2E_OUTPUT_DIR: artifactsDir,
+            E2E_OUTPUT_DIR: outputDir,
           },
           stdio: "inherit",
         },
@@ -203,6 +205,8 @@ async function main() {
     await new Promise((resolveClose) => frontendServer.close(() => resolveClose()));
     if (exitCode !== 0) {
       console.error(`[e2e] failure artifacts: ${artifactsDir}`);
+    } else if (artifactsRoot) {
+      console.log(`[e2e] artifacts: ${artifactsDir}`);
     }
   }
   process.exitCode = exitCode;
