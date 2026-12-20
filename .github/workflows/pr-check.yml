@@ -1,0 +1,73 @@
+name: PR Check
+
+# Проверка работающей версии PR: полный набор проверок и браузерный сценарий
+# запускаются из точного head SHA, результат привязан к этому SHA артефактом.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+# Новый коммит отменяет устаревшую проверку того же PR.
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Код из чужих репозиториев не выполняется на раннере: проверяются только
+    # ветки этого репозитория.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # В событии pull_request обычный checkout берёт временный merge-коммит,
+      # поэтому версию автора указывают явно.
+      - name: Checkout pull request head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Build dev image
+        run: docker compose build
+
+      - name: Run checks
+        run: ./bin/dev check
+
+      # Сценарий запускается ещё раз с записью trace и фактического SHA в
+      # каталог внутри рабочей копии: артефакт относится к проверяемой версии.
+      - name: Run browser scenario with artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p .scratch/pr-browser
+          docker compose run --rm -T \
+            -e E2E_ARTIFACTS_DIR=/workspace/.scratch/pr-browser \
+            -e E2E_TRACE=on \
+            dev bash -lc 'git rev-parse HEAD > "$E2E_ARTIFACTS_DIR/head-sha.txt" && mise run test:e2e'
+
+      # SHA артефакта и head PR совпадают: результат относится к текущему
+      # коммиту, а не к прежней версии.
+      - name: Verify recorded SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          recorded="$(cat .scratch/pr-browser/head-sha.txt)"
+          echo "recorded $recorded, expected $EXPECTED_SHA"
+          test "$recorded" = "$EXPECTED_SHA"
+
+      # Имя артефакта содержит SHA: после нового push результат прежней версии
+      # нельзя принять за результат новой. Каталог `.scratch` скрытый, поэтому
+      # скрытые файлы включаются.
+      - name: Upload browser artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-browser-${{ github.event.pull_request.head.sha }}
+          path: .scratch/pr-browser
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 7

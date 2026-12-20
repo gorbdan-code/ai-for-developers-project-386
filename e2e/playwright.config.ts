@@ -18,7 +18,9 @@ export default defineConfig({
   use: {
     baseURL,
     headless: true,
-    trace: "retain-on-failure",
+    // В CI успешный прогон тоже сохраняет trace: человек открывает его перед
+    // мержем. Локальная проверка пишет trace только при падении.
+    trace: process.env.E2E_TRACE === "on" ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [

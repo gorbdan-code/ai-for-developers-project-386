@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -165,7 +165,16 @@ async function main() {
   }
 
   const frontendServer = createStaticProxyServer(backendPort);
-  const artifactsDir = mkdtempSync(join(tmpdir(), "call-calendar-e2e-"));
+  // Каталог артефактов задаёт CI, чтобы забрать trace и проверенный SHA после
+  // прогона. Без переменной используется временный каталог. Playwright пишет в
+  // подкаталог: он очищает свой каталог перед запуском, а файлы в корне
+  // артефактов, например SHA, должны сохраниться.
+  const artifactsRoot = process.env.E2E_ARTIFACTS_DIR;
+  const artifactsDir = artifactsRoot
+    ? resolve(artifactsRoot)
+    : mkdtempSync(join(tmpdir(), "call-calendar-e2e-"));
+  mkdirSync(artifactsDir, { recursive: true });
+  const outputDir = join(artifactsDir, "playwright");
   let exitCode = 1;
   try {
     await listen(frontendServer, frontendPort);
@@ -185,7 +194,7 @@ async function main() {
             ...process.env,
             E2E_BASE_URL: baseUrl,
             E2E_API_URL: apiUrl,
-            E2E_OUTPUT_DIR: artifactsDir,
+            E2E_OUTPUT_DIR: outputDir,
           },
           stdio: "inherit",
         },
@@ -203,6 +212,8 @@ async function main() {
     await new Promise((resolveClose) => frontendServer.close(() => resolveClose()));
     if (exitCode !== 0) {
       console.error(`[e2e] failure artifacts: ${artifactsDir}`);
+    } else if (artifactsRoot) {
+      console.log(`[e2e] artifacts: ${artifactsDir}`);
     }
   }
   process.exitCode = exitCode;
