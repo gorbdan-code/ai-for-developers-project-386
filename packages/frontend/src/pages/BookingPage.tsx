@@ -1,4 +1,14 @@
-import { Alert, Button, Card, SimpleGrid, Stack, Text, TextInput, Title } from "@mantine/core";
+import {
+  Alert,
+  Button,
+  Card,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  VisuallyHidden,
+} from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import { getHandledApiError } from "../api/errors";
 import {
@@ -571,6 +581,12 @@ function SlotStep({
       {state.status === "success" ? (
         <>
           {state.slots.length === 0 ? <Text>На этот день свободных слотов нет</Text> : null}
+          {/* The word "недоступно" does not fit into a cell on a narrow screen, so it
+              stays in the button for assistive technology only, and the legend near
+              the grid explains the gray cells. */}
+          <Text size="sm" c="dimmed">
+            Серые слоты недоступны
+          </Text>
           <SimpleGrid cols={{ base: 3, sm: 6 }} spacing="xs">
             {SLOT_TIMES.map((time) => {
               const startsAt = state.slots.find((slot) => formatTime(slot) === time);
@@ -588,7 +604,7 @@ function SlotStep({
               }
               return (
                 <Button key={time} type="button" variant="default" disabled>
-                  {time} недоступно
+                  {time} <VisuallyHidden>недоступно</VisuallyHidden>
                 </Button>
               );
             })}
