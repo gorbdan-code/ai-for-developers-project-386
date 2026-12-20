@@ -6,9 +6,15 @@ on:
 permissions:
   contents: read
 
+# Новый запуск на ту же ветку отменяет устаревший.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build dev image
@@ -18,6 +24,7 @@ jobs:
 
   production-image:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build production image
@@ -35,4 +42,13 @@ jobs:
           done
           health="$(curl -fsS http://127.0.0.1:8080/api/health)"
           test "$health" = '{"status":"ok"}'
-          curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root"></div>'
+          # Страница читается целиком: `curl | grep -q` под pipefail даёт
+          # гонку, когда grep выходит раньше, чем curl допишет вывод.
+          page="$(curl -fsS http://127.0.0.1:8080/)"
+          case "$page" in
+            *'<div id="root"></div>'*) ;;
+            *)
+              echo 'The page does not contain <div id="root"></div>' >&2
+              exit 1
+              ;;
+          esac

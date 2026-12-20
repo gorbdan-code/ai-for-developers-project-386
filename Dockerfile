@@ -4,7 +4,7 @@
 # Base image is pinned by digest; tool versions live in mise.toml.
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS dev
 
-ARG MISE_VERSION=v2026.12.8
+ARG MISE_VERSION=v2026.12.14
 
 ENV DEBIAN_FRONTEND=noninteractive \
     MISE_DATA_DIR=/usr/local/share/mise \
