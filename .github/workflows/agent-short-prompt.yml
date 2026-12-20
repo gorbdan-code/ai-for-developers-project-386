@@ -1,0 +1,64 @@
+name: Agent short prompt
+
+# Одноразовый учебный запуск для сравнения запросов: тот же агент и те же
+# данные, но короткий запрос вместо подготовленной инструкции. Файл существует
+# только в ветке сравнения, в основной ветке его нет.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Короткий запрос агенту"
+        required: true
+        default: ""
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # Учётные данные не сохраняются: агент только читает.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # CLI агента — инструмент раннера, версия закреплена, кэш выключен.
+      - name: Install OpenCode
+        timeout-minutes: 3
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          install_args: opencode@2.6.6
+          cache: false
+
+      - name: Run OpenCode
+        env:
+          # Имя секрета зависит от провайдера в поле model.
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          PROMPT: ${{ inputs.prompt }}
+          # Сравнение касается отчёта, поэтому правки, команды, субагенты и
+          # веб-инструменты запрещены, читать `.env` нельзя, вопрос задать некому.
+          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}],"mcp":{"servers":{"render":{"type":"remote","url":"https://mcp.render.com/mcp","oauth":false,"disabled":true}}}}'
+        run: |
+          set -euo pipefail
+          timeout -k 10s 600s mise exec opencode@2.6.6 -- opencode run --standalone --auto --archived --print-logs --log-level info --model minimax/MiniMax-M4 --format json \
+            "$PROMPT" \
+            < /dev/null | tee "$RUNNER_TEMP/short-prompt.jsonl"
+          # В файл попадают все текстовые части последнего сообщения.
+          jq -Rn '[inputs | fromjson? | select(.type == "text")] | reduce .[] as $event ({ id: null, text: [] }; if $event.part.messageID == .id then .text += [$event.part.text] else { id: $event.part.messageID, text: [$event.part.text] } end) | .text | join("\n")' \
+            "$RUNNER_TEMP/short-prompt.jsonl" > "$RUNNER_TEMP/short-prompt.md"
+          test -s "$RUNNER_TEMP/short-prompt.md"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: short-prompt-report
+          path: |
+            ${{ runner.temp }}/short-prompt.md
+            ${{ runner.temp }}/short-prompt.jsonl
+          if-no-files-found: warn
