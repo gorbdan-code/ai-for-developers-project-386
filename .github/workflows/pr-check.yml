@@ -77,3 +77,16 @@ jobs:
           include-hidden-files: true
           overwrite: true
           retention-days: 7
+
+      # Упавший прогон загружает артефакт под отдельным именем: trace нужен для
+      # разбора, но результатом проверки такой артефакт не является.
+      - name: Upload failed browser artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-browser-failed-${{ github.event.pull_request.head.sha }}
+          path: .scratch/pr-browser
+          if-no-files-found: ignore
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 7

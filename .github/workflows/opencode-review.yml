@@ -15,10 +15,12 @@ concurrency:
 
 jobs:
   review:
-    # Секрет модели не передаётся недоверенному коду: ревьюируются только PR
-    # из веток этого репозитория, открытые его владельцем. PR агента открыт
-    # токеном AGENT_GITHUB_TOKEN, поэтому событие доходит до воркфлоу, а
-    # общий запрет событий от ботов не нужен.
+    # Граница доверия — это условие, а не права: ревьюируются только PR из
+    # веток этого репозитория, открытые владельцем. Проектная конфигурация
+    # opencode.json из проверяемой ветки загружается вместе с конфигурацией из
+    # переменной окружения, поэтому правила прав — второй слой, а не защита от
+    # недоверенного кода. PR агента открыт токеном AGENT_GITHUB_TOKEN, поэтому
+    # событие доходит до воркфлоу, а общий запрет событий от ботов не нужен.
     if: |
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -62,8 +64,11 @@ jobs:
           # запрещены, потому что у них собственные права. Веб-инструменты и
           # чтение файлов `.env` запрещены явно: по умолчанию они запрашивают
           # подтверждение, а ответить на запрос в CI некому, и запуск
-          # прерывается. Render MCP без ключа только мешает.
-          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr view *","effect":"allow"},{"action":"shell","resource":"gh pr diff *","effect":"allow"},{"action":"shell","resource":"gh pr checks *","effect":"allow"},{"action":"shell","resource":"gh issue view *","effect":"allow"},{"action":"shell","resource":"gh run view *","effect":"allow"},{"action":"shell","resource":"gh api repos/*/pulls/*/comments","effect":"allow"},{"action":"shell","resource":"gh api repos/*/pulls/*/reviews","effect":"allow"},{"action":"shell","resource":"git diff *","effect":"allow"},{"action":"shell","resource":"git log *","effect":"allow"},{"action":"shell","resource":"git show *","effect":"allow"},{"action":"shell","resource":"git status *","effect":"allow"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}],"mcp":{"servers":{"render":{"type":"remote","url":"https://mcp.render.com/mcp","oauth":false,"disabled":true}}}}'
+          # прерывается. Сканер разбирает составную команду по подкомандам, и
+          # любая запрещённая отклоняет всю команду. Шаблоны с хвостовым `*`
+          # допускают флаги, поэтому запись файла через `--output` запрещена
+          # явно. Render MCP без ключа только мешает.
+          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr view *","effect":"allow"},{"action":"shell","resource":"gh pr diff *","effect":"allow"},{"action":"shell","resource":"gh pr checks *","effect":"allow"},{"action":"shell","resource":"gh issue view *","effect":"allow"},{"action":"shell","resource":"gh run view *","effect":"allow"},{"action":"shell","resource":"gh api repos/*/pulls/*/comments","effect":"allow"},{"action":"shell","resource":"gh api repos/*/pulls/*/reviews","effect":"allow"},{"action":"shell","resource":"git diff *","effect":"allow"},{"action":"shell","resource":"git log *","effect":"allow"},{"action":"shell","resource":"git show *","effect":"allow"},{"action":"shell","resource":"git status *","effect":"allow"},{"action":"shell","resource":"git diff --output*","effect":"deny"},{"action":"shell","resource":"git log --output*","effect":"deny"},{"action":"shell","resource":"git show --output*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}],"mcp":{"servers":{"render":{"type":"remote","url":"https://mcp.render.com/mcp","oauth":false,"disabled":true}}}}'
         run: |
           set -euo pipefail
           timeout -k 10s 600s mise exec opencode@2.6.6 -- opencode run --standalone --archived --print-logs --log-level info --model minimax/MiniMax-M4 --agent plan --format json \
